@@ -1,0 +1,19 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# OptiFit
+*.db
+*.sqlite
+.env
+.pytest_cache/
+.ipynb_checkpoints/
+data/processed/*
+!data/processed/.gitkeep
