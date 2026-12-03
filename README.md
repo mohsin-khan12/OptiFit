@@ -133,10 +133,15 @@ ANTHROPIC_API_KEY=sk-ant-...
 ## Tests
 
 ```bash
-uv run pytest
+uv run pytest                    # everything: unit, API and browser tests (~1 min)
+uv run pytest tests/e2e          # only the browser tests (add --headed to watch them)
 ```
 
-Covers loading, image linking, cleaning and fit attributes, structured review seeding and the table upgrade, query parsing, the sqlite-vec vector store, the search engine and every API endpoint including favourites (on a small test database with the offline encoder, so no model download is needed).
+The first time, install the browser for the end-to-end tests: `uv run playwright install chromium` (about 150 MB), and build the pages (`cd frontend && npm run build`); without a build the browser tests are skipped.
+
+**Browser tests** (`tests/e2e`, pytest-playwright with Chromium) start the real website, the built React pages and the API, on a small test catalogue in a background thread, and click through the main journeys: describing frames in the search box, ticking a fit filter in the catalogue, the product page with its review insights, posting a structured review (stars, age group, the younger / older slider), saving five favourites and being stopped at a sixth, the price check (with a fake Claude client, so no key or network is needed), Compare with the silhouette overlay (fade slider, hiding a frame, similarity) and the catalogue's compare buttons.
+
+The other tests cover loading, image linking, cleaning and fit attributes, structured review seeding and the table upgrade, query parsing, the sqlite-vec vector store, the search engine and every API endpoint including favourites (on a small test database with the offline encoder, so no model download is needed).
 
 ## Project layout
 

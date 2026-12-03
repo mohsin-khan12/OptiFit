@@ -50,12 +50,11 @@ def _raw_row(p):
     return values
 
 
-@pytest.fixture
-def db(tmp_path):
+def make_db(path):
+    """A small raw products table, cleaned into frames, with sample reviews."""
     from optifit.data.clean import build_frames
     from optifit.data.reviews import seed_reviews
 
-    path = tmp_path / "test.db"
     with sqlite3.connect(path) as conn:
         cols = ", ".join(f'"{c}"' for c in RAW_COLUMNS)
         conn.execute(f"CREATE TABLE products ({cols})")
@@ -73,14 +72,22 @@ def db(tmp_path):
     return path
 
 
-@pytest.fixture
-def images(tmp_path):
-    root = tmp_path / "Images"
+def make_images(root):
     for p in PRODUCTS:
         folder = root / p[1]
         folder.mkdir(parents=True, exist_ok=True)
         Image.new("RGBA", (600, 300), (20, 20, 20, 255)).save(folder / f"{p[2]}-{p[0]}-1.png")
     return root
+
+
+@pytest.fixture
+def db(tmp_path):
+    return make_db(tmp_path / "test.db")
+
+
+@pytest.fixture
+def images(tmp_path):
+    return make_images(tmp_path / "Images")
 
 
 @pytest.fixture

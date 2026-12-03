@@ -24,3 +24,5 @@ frontend/dist/
 
 # Product images (about 5.5 GB) stay local
 Images/
+.pytest_tmp/
+test-results/

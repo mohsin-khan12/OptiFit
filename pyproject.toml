@@ -35,6 +35,7 @@ build-backend = "uv_build"
 dev = [
     "httpx>=0.28.1",
     "pytest>=9.2.0",
+    "pytest-playwright>=0.10.0",
 ]
 notebooks = [
     "ipykernel>=7.4.0",
