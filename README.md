@@ -11,6 +11,7 @@ Requires [uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org/) 20+
 ```bash
 uv sync                                   # Python packages (FastAPI, sentence-transformers ...)
 uv run optifit-prepare                    # frames table, sample reviews, search vectors (~4 min)
+uv run optifit-silhouettes                # front outlines for Compare (~10 min, optional)
 cd frontend && npm install && npm run build && cd ..   # React pages -> frontend/dist
 uv run optifit                            # open http://127.0.0.1:8000
 ```
@@ -27,7 +28,7 @@ uv run optifit                            # open http://127.0.0.1:8000
 * **Reviews**: structured feedback (overall stars, comfort 1–5, sports use 1–5 or left empty, and whether the frames make you look younger, no different or older), with the written text optional. The product page shows the averages; reviews are stored in `reviews` and are searchable at once (the ratings are added to the search text in words).
 * **Price check** (on `/saved`): finds current AED prices of the saved frames at three UAE retailers (Yateem Optician, Magrabi, Dubai Optical). See [Price check](#price-check) below.
 * **Saved frames** (`/saved`): press the heart on any frame to keep up to 5. No login: the browser gets an anonymous random id in the `optifit_session` cookie and nothing else about the visitor is stored.
-* **Compare** (`/compare`): pick up to five frames with *Compare* and see them side by side, differences in bold and the best price, rating and comfort marked.
+* **Compare** (`/compare`): pick up to five frames with *Compare* and see them side by side, differences in bold and the best price, rating and comfort marked. Above the table, **Front shape** draws the frames' front outlines over each other at true size (mm grid), lined up on the bridge, one colour per frame. A slider fades from one frame to the next, a click on a name hides it, and each pair gets a shape-similarity score.
 
 ## Data preparation
 
@@ -74,6 +75,16 @@ uv run optifit                            # open http://127.0.0.1:8000
    * `vec_products` and `vec_reviews`: [sqlite-vec](https://github.com/asg017/sqlite-vec) `vec0` virtual tables of 384-d MiniLM vectors with cosine distance (rowid = frame id / review id). Queries are k-nearest-neighbour `MATCH` searches inside SQLite. `vec_meta` stores the encoder and a fingerprint of the product paragraphs: when either changes the vectors are rebuilt; reviews missing a vector are embedded at start-up, and a posted review is embedded at once.
    * `frames_fts`: the FTS5 keyword table (porter stemming) for model numbers and exact words.
 
+7. **Silhouettes** — `uv run optifit-silhouettes` fills `silhouettes` (one row per frame) offline, in about 10 minutes on 4 processes:
+
+   * *Front photo:* the first four photos of the shown colour (or the first colourway when none is flagged) are cut out and scored; a straight-on front is wide, left-right symmetric and has two lens openings. The brand's usual front view gets a small bonus.
+   * *Cut-out:* pixels clearly unlike the background colour (read from the image border), gaps closed, largest piece kept. Each lens is the convex hull of the background the rim encloses, so a temple seen through the lens does not split it. The mirror reflection under many product shots is cut off just below the lenses.
+   * *Outline and scale:* the outer edge plus both lens edges, 600 points, scaled with the brand's lens width over the lens openings' pixel width and centred on the bridge (x = 0 between the lenses, y = 0 mid-lens, y up). Frames without closed rims are scaled by frame width (2 × lens + bridge, + 8 % for the hinges) and marked *rough*. Outlines that come out implausibly sized (not 95–175 × 20–80 mm) are dropped.
+   * *Wrong front photo:* `uv run optifit-silhouettes --set 611=3` uses photo 3 as the front of frame 611, saves it in `data/silhouette_overrides.csv` and rebuilds that frame; `--only ID` rebuilds single frames.
+   * *Similarity:* symmetric Chamfer distance between two outlines (mean distance to the nearest point on the other, in mm), shown as 100 × 2^(−gap / 2 mm): identical 100 %, 2 mm apart 50 %.
+
+   Current build: 1,163 of 1,233 frames have an outline (1,036 good, 127 rough); 70 have none (45 of them Oakleys, mostly sport and rimless frames whose cut-out failed).
+
 `uv run optifit-prepare` runs steps 4–6 in one go. Set `OPTIFIT_ENCODER=hashing` to use a small offline bag-of-words encoder instead of MiniLM (the tests do this).
 
 ## API
@@ -86,7 +97,7 @@ uv run optifit                            # open http://127.0.0.1:8000
 | GET | `/api/products/{id}` | one frame with images, other colours and rating summary (average, distribution, comfort, sports use, age-effect counts) |
 | GET | `/api/products/{id}/reviews` | its reviews (`sort` = newest, highest, lowest) |
 | POST | `/api/products/{id}/reviews` | add a review: `author`, `rating` 1–5, `comfort` 1–5; optional `sports_use` 1–5, `age_effect` (Younger, No change, Older), `body` (10+ characters), `title`, `face_width` |
-| GET | `/api/compare?ids=1&ids=2` | 2–5 frames side by side |
+| GET | `/api/compare?ids=1&ids=2` | 2–5 frames side by side, plus `silhouettes` (points in mm) and `similarity` per pair |
 | GET | `/api/search?q=…` | hybrid search; also accepts the catalogue filters and `limit` |
 | GET | `/api/favorites` | this visitor's saved frames (`ids`, `items`, `max` = 5) |
 | PUT | `/api/favorites/{id}` | save a frame; 409 when 5 are already saved, 404 for an unknown frame |

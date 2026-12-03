@@ -23,6 +23,7 @@ optifit-build-products = "optifit.data.build_products:main"
 optifit-clean = "optifit.data.clean:main"
 optifit-seed-reviews = "optifit.data.reviews:main"
 optifit-prepare = "optifit.prepare:main"
+optifit-silhouettes = "optifit.data.silhouettes:main"
 
 [build-system]
 requires = ["uv_build>=0.12.10,<0.13.0"]

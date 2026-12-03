@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { api, mm, priceText } from "../api.js";
 import { MAX_COMPARE, useCompare } from "../compare.jsx";
 import { ErrorNote, Loading, SearchBar, Stars } from "../components/bits.jsx";
+import ShapeOverlay, { SHAPE_COLOURS } from "../components/ShapeOverlay.jsx";
 
 const ROWS = [
   ["Brand", (p) => p.brand],
@@ -33,13 +34,14 @@ export default function Compare() {
   const { items, remove } = useCompare();
   const ids = (params.get("ids") || items.map((i) => i.id).join(",")).split(",").filter(Boolean).slice(0, MAX_COMPARE);
   const key = ids.join(",");
-  const [data, setData] = useState(null);
+  const [res, setRes] = useState(null);
+  const data = res?.items;
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    if (ids.length < 2) { setData(null); return; }
+    if (ids.length < 2) { setRes(null); return; }
     setError(null);
-    api.compare(ids).then((r) => setData(r.items)).catch((e) => setError(e.message));
+    api.compare(ids).then(setRes).catch((e) => setError(e.message));
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (ids.length < 2) {
@@ -66,6 +68,7 @@ export default function Compare() {
               <h1 className="h1-sm">{data.length === 2 ? `Compare ${data.map((p) => p.name).join(" and ")}` : `Comparing ${data.length} frames`}</h1>
               <span className="mute">Differences are marked in bold</span>
             </div>
+            <ShapeOverlay key={key} items={data} silhouettes={res.silhouettes} similarity={res.similarity} />
             <div className="scroll cmpbox">
               <table className={`cols-${data.length}`}>
                 <thead>
@@ -74,7 +77,10 @@ export default function Compare() {
                     {data.map((p) => (
                       <th scope="col" key={p.id}>
                         <Link to={`/frames/${p.id}`} className="cw"><img src={p.images?.[0]?.large || p.thumbnail} alt="" /></Link>
-                        <div className="mute small">{p.brand}</div>
+                        <div className="mute small">
+                          {res.silhouettes?.[String(p.id)] && <span className="dot" style={{ background: SHAPE_COLOURS[data.indexOf(p)] }} />}
+                          {p.brand}
+                        </div>
                         <Link to={`/frames/${p.id}`} className="nm serif">{p.name}</Link>
                         {items.some((i) => i.id === p.id) && (
                           <div><button className="linkish small" onClick={() => remove(p.id)}>Remove</button></div>

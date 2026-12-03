@@ -8,7 +8,8 @@ Endpoints (all JSON, under ``/api``):
 * ``GET  /api/products/{id}``               one frame with images, colours, rating summary
 * ``GET  /api/products/{id}/reviews``       its reviews, newest first
 * ``POST /api/products/{id}/reviews``       add a review (made searchable at once)
-* ``GET  /api/compare?ids=1&ids=2``         2 to 5 frames side by side
+* ``GET  /api/compare?ids=1&ids=2``         2 to 5 frames side by side, with their front
+                                            silhouettes (mm) and a shape similarity per pair
 * ``GET  /api/search?q=...``                natural-language hybrid search
 * ``GET  /api/favorites``                   this visitor's saved frames (up to 5)
 * ``PUT  /api/favorites/{id}``              save a frame (409 when 5 are saved)
@@ -43,6 +44,7 @@ from optifit.data.clean import is_video
 from optifit.data.link_images import DEFAULT_IMAGES_DIR
 from optifit.data.load_raw import DEFAULT_DB, PROJECT_ROOT
 from optifit.data.reviews import AGE_EFFECTS, REVIEWS_TABLE, create_table
+from optifit.data.silhouettes import compare_silhouettes
 from optifit.pricecheck import RETAILERS, PriceChecker
 from optifit.search.engine import SearchEngine
 
@@ -396,7 +398,12 @@ SELECT * FROM base WHERE pos = 1"""
         out = []
         for pid in ids:
             out.append(product(pid))
-        return {"items": out}
+        conn = db()
+        try:
+            shapes = compare_silhouettes(conn, [p["id"] for p in out])
+        finally:
+            conn.close()
+        return {"items": out, **shapes}
 
     # ----------------------------------------------------------------- search
     @app.get("/api/search")
