@@ -4,6 +4,7 @@ import { api, mm, priceText } from "../api.js";
 import { MAX_COMPARE, useCompare } from "../compare.jsx";
 import { ErrorNote, Loading, SearchBar, Stars } from "../components/bits.jsx";
 import ShapeOverlay, { SHAPE_COLOURS } from "../components/ShapeOverlay.jsx";
+import { themeName } from "../components/Insights.jsx";
 
 const ROWS = [
   ["Brand", (p) => p.brand],
@@ -19,6 +20,9 @@ const ROWS = [
   ["Nose pads", (p) => p.nose_pad || "Not stated"],
   ["Suited to", (p) => p.activities || "–"],
   ["Comfort", (p) => (p.rating.comfort ? `${p.rating.comfort.toFixed(1)} / 5` : "No reviews"), (p) => p.rating.comfort, "high"],
+  ["Reviews positive", (p) => (p.insights ? `${p.insights.positive_pct}%` : "No reviews"), (p) => p.insights?.positive_pct, "high"],
+  ["Main praise", (p) => (p.insights?.praise?.[0] ? themeName(p.insights.praise[0].theme) : "–")],
+  ["Main complaint", (p) => (p.insights?.complaints?.[0] ? themeName(p.insights.complaints[0].theme) : "None")],
   ["For sport", (p) => (p.rating.sports_use ? `${p.rating.sports_use.toFixed(1)} / 5` : "Not rated"), (p) => p.rating.sports_use, "high"],
   ["Lens width", (p) => mm(p.lens_width), (p) => p.lens_width],
   ["Bridge", (p) => mm(p.bridge), (p) => p.bridge],

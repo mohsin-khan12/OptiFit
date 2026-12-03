@@ -10,7 +10,7 @@ Requires [uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org/) 20+
 
 ```bash
 uv sync                                   # Python packages (FastAPI, sentence-transformers ...)
-uv run optifit-prepare                    # frames table, sample reviews, search vectors (~4 min)
+uv run optifit-prepare                    # frames, sample reviews, search vectors, review insights (~10 min)
 uv run optifit-silhouettes                # front outlines for Compare (~10 min, optional)
 cd frontend && npm install && npm run build && cd ..   # React pages -> frontend/dist
 uv run optifit                            # open http://127.0.0.1:8000
@@ -85,7 +85,15 @@ uv run optifit                            # open http://127.0.0.1:8000
 
    Current build: 1,163 of 1,233 frames have an outline (1,036 good, 127 rough); 70 have none (45 of them Oakleys, mostly sport and rimless frames whose cut-out failed).
 
-`uv run optifit-prepare` runs steps 4–6 in one go. Set `OPTIFIT_ENCODER=hashing` to use a small offline bag-of-words encoder instead of MiniLM (the tests do this).
+8. **Review intelligence** — `uv run optifit-insights` (part of `optifit-prepare`) fills `review_insights`, one row per review; reviews posted on the site are analysed when saved.
+
+   * *Sentiment:* the local model [cardiffnlp/twitter-roberta-base-sentiment-latest](https://huggingface.co/cardiffnlp/twitter-roberta-base-sentiment-latest) (RoBERTa, positive / neutral / negative, ~500 MB, downloaded once). The title and text get one label; each sentence of the text gets its own too, so a 4-star review can still carry a complaint. Distinct texts are scored once (the sample reviews repeat sentences), about 6 minutes for all 3,600 on a CPU.
+   * *Themes:* each sentence is tagged comfort, fit, weight, durability, style or value by cosine similarity (MiniLM, the search model) to a few example sentences per theme, backed by a short keyword list. Bump `THEMES_VERSION` after changing them and every review is re-analysed.
+   * *Product page:* "Review insights" shows % positive / neutral / negative, the most praised and most criticised themes with the most repeated sentence as a quote, and a bar per theme split by sentiment. Each review shows its label. Compare gets "Reviews positive", "Main praise" and "Main complaint" rows.
+   * *Claude summary (optional):* with `ANTHROPIC_API_KEY` set, the product page also shows a one-sentence summary of the reviews written by Claude, cached in `review_summaries` until the frame gets a new review. Without a key it is simply not shown.
+   * *Evaluation:* `uv run optifit-insights-eval` compares the models with 50 hand-labelled reviews (`data/eval/review_labels.csv`, 10 per star rating) and writes [docs/review_insights_eval.md](docs/review_insights_eval.md). `OPTIFIT_SENTIMENT=lexicon` swaps the model for a small word list (tests, offline).
+
+`uv run optifit-prepare` runs steps 4–6 and 8 in one go. Set `OPTIFIT_ENCODER=hashing` to use a small offline bag-of-words encoder instead of MiniLM (the tests do this).
 
 ## API
 
@@ -94,9 +102,10 @@ uv run optifit                            # open http://127.0.0.1:8000
 | GET | `/api/health` | status, frame and review counts, encoder |
 | GET | `/api/facets` | filter values with counts (incl. `weight_class`, `nose_pad`, `activities`), price range, `measures` (lens, bridge, temple ranges) |
 | GET | `/api/products` | catalogue; `brand`, `shape`, `material_family`, `gender`, `fit`, `colour_family`, `weight_class`, `nose_pad`, `activities` (repeatable; a frame must suit every activity), `price_min`, `price_max`, `lens_min`/`lens_max`, `bridge_min`/`bridge_max`, `temple_min`/`temple_max` (mm), `sort` (featured, rating, price_asc, price_desc, name), `group`, `page`, `page_size` |
-| GET | `/api/products/{id}` | one frame with images, other colours and rating summary (average, distribution, comfort, sports use, age-effect counts) |
+| GET | `/api/products/{id}` | one frame with images, other colours and rating summary (average, distribution, comfort, sports use, age-effect counts) and review insights (sentiment mix, themes, top praise and complaints) |
 | GET | `/api/products/{id}/reviews` | its reviews (`sort` = newest, highest, lowest) |
 | POST | `/api/products/{id}/reviews` | add a review: `author`, `rating` 1–5, `comfort` 1–5; optional `sports_use` 1–5, `age_effect` (Younger, No change, Older), `body` (10+ characters), `title`, `face_width` |
+| GET | `/api/products/{id}/review-summary` | one-sentence Claude summary of the reviews (`available: false` without an API key) |
 | GET | `/api/compare?ids=1&ids=2` | 2–5 frames side by side, plus `silhouettes` (points in mm) and `similarity` per pair |
 | GET | `/api/search?q=…` | hybrid search; also accepts the catalogue filters and `limit` |
 | GET | `/api/favorites` | this visitor's saved frames (`ids`, `items`, `max` = 5) |

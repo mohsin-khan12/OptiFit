@@ -3,7 +3,8 @@
 Runs, in order: clean ``products`` into ``frames`` (step 4), seed the sample
 reviews (step 5) and build the search index (step 6: embeddings in the
 sqlite-vec tables vec_products and vec_reviews, plus the FTS5 keyword table,
-all inside the same SQLite database).
+all inside the same SQLite database), then review sentiment and themes
+(``review_insights``).
 Steps 1-3 (load raw, link images, build products) are separate commands.
 """
 
@@ -39,6 +40,12 @@ def main() -> None:
     engine = SearchEngine(args.db, default_encoder())  # re-embeds whatever changed
     print(f"Search index: {len(engine.ids)} frames and {len(engine.review_ids)} reviews "
           f"embedded with {engine.encoder.name} in {time.time() - t:.0f}s.")
+    from optifit.insights import build_insights, default_sentiment
+
+    t = time.time()
+    c = build_insights(args.db, default_sentiment(), engine.encoder)
+    print(f"Review insights: {c['analysed']} reviews analysed in {time.time() - t:.0f}s "
+          f"({c['positive']} positive, {c['neutral']} neutral, {c['negative']} negative).")
 
 
 if __name__ == "__main__":

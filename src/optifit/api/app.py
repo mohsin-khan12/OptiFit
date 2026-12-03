@@ -5,9 +5,12 @@ Endpoints (all JSON, under ``/api``):
 * ``GET  /api/health``                      status and counts
 * ``GET  /api/facets``                      filter options with counts, price range
 * ``GET  /api/products``                    catalogue: filters, sort, paging
-* ``GET  /api/products/{id}``               one frame with images, colours, rating summary
+* ``GET  /api/products/{id}``               one frame with images, colours, rating summary and
+                                            review insights (sentiment, themes, praise, complaints)
 * ``GET  /api/products/{id}/reviews``       its reviews, newest first
 * ``POST /api/products/{id}/reviews``       add a review (made searchable at once)
+* ``GET  /api/products/{id}/review-summary`` one-line Claude summary of its reviews
+                                            (only with ANTHROPIC_API_KEY; cached)
 * ``GET  /api/compare?ids=1&ids=2``         2 to 5 frames side by side, with their front
                                             silhouettes (mm) and a shape similarity per pair
 * ``GET  /api/search?q=...``                natural-language hybrid search
@@ -45,6 +48,8 @@ from optifit.data.link_images import DEFAULT_IMAGES_DIR
 from optifit.data.load_raw import DEFAULT_DB, PROJECT_ROOT
 from optifit.data.reviews import AGE_EFFECTS, REVIEWS_TABLE, create_table
 from optifit.data.silhouettes import compare_silhouettes
+from optifit.insights import (AUTO, SCHEMA as INSIGHTS_SCHEMA, ReviewSummarizer, ThemeTagger,
+                              analyse, build_insights, product_insights, store)
 from optifit.pricecheck import RETAILERS, PriceChecker
 from optifit.search.engine import SearchEngine
 
@@ -150,7 +155,7 @@ def card(row: dict) -> dict:
 
 
 def create_app(db_path: Path = DEFAULT_DB, images_dir: Path = DEFAULT_IMAGES_DIR,
-               encoder=None, price_client=None,
+               encoder=None, price_client=None, sentiment=None, summary_client=AUTO,
                static_dir: Path = DEFAULT_STATIC, thumbs_dir: Path = DEFAULT_THUMBS) -> FastAPI:
     db_path, images_dir, thumbs_dir = Path(db_path), Path(images_dir), Path(thumbs_dir)
     if encoder is None:
@@ -165,6 +170,34 @@ def create_app(db_path: Path = DEFAULT_DB, images_dir: Path = DEFAULT_IMAGES_DIR
     conn.close()
 
     engine = SearchEngine(db_path, encoder)
+
+    # review intelligence: the sentiment model loads only when a review needs it
+    class Reviewer:
+        def __init__(self):
+            self._model, self._tagger = sentiment, None
+
+        @property
+        def model(self):
+            if self._model is None:
+                from optifit.insights import default_sentiment
+                self._model = default_sentiment()
+            return self._model
+
+        @property
+        def tagger(self):
+            if self._tagger is None:
+                self._tagger = ThemeTagger(encoder)
+            return self._tagger
+
+    reviewer = Reviewer()
+    with sqlite3.connect(db_path) as conn:
+        conn.executescript(INSIGHTS_SCHEMA)
+        missing = conn.execute(f"SELECT COUNT(*) FROM {REVIEWS_TABLE} WHERE id NOT IN "
+                               f"(SELECT review_id FROM review_insights)").fetchone()[0]
+    conn.close()
+    if missing:
+        build_insights(db_path, reviewer.model, encoder)
+    summarizer = ReviewSummarizer(db_path, client=summary_client)
     app = FastAPI(title="OptiFit API", version="1.0",
                   description="Discover, compare and match optical frames.")
     app.state.engine = engine
@@ -326,6 +359,7 @@ SELECT * FROM base WHERE pos = 1"""
             ages = dict(conn.execute(
                 f"SELECT age_effect, COUNT(*) FROM {REVIEWS_TABLE} WHERE product_id = ? "
                 f"AND age_effect IS NOT NULL GROUP BY age_effect", (product_id,)).fetchall())
+            f["insights"] = product_insights(conn, product_id)
         finally:
             conn.close()
         f["thumbnail"] = image_url(f.pop("thumbnail_path"), 480)
@@ -363,7 +397,8 @@ SELECT * FROM base WHERE pos = 1"""
             if not conn.execute("SELECT 1 FROM frames WHERE id = ?", (product_id,)).fetchone():
                 raise HTTPException(404, f"No frame with id {product_id}")
             rows = [dict(r) for r in conn.execute(
-                f"SELECT * FROM {REVIEWS_TABLE} WHERE product_id = ? ORDER BY {order} LIMIT ?",
+                f"SELECT r.*, i.sentiment FROM {REVIEWS_TABLE} r LEFT JOIN review_insights i "
+                f"ON i.review_id = r.id WHERE r.product_id = ? ORDER BY {order} LIMIT ?",
                 (product_id, limit))]
         finally:
             conn.close()
@@ -387,11 +422,25 @@ SELECT * FROM base WHERE pos = 1"""
             conn.commit()
             row = dict(conn.execute(f"SELECT * FROM {REVIEWS_TABLE} WHERE id = ?",
                                     (cur.lastrowid,)).fetchone())
+            # sentiment and themes at once, so the product page is up to date
+            store(conn, analyse([row], reviewer.model, reviewer.tagger))
+            conn.commit()
         finally:
             conn.close()
         engine.add_review(row)
         row["is_sample"] = False
         return row
+
+    @app.get("/api/products/{product_id}/review-summary")
+    def review_summary(product_id: int):
+        conn = db()
+        try:
+            row = conn.execute("SELECT name FROM frames WHERE id = ?", (product_id,)).fetchone()
+        finally:
+            conn.close()
+        if row is None:
+            raise HTTPException(404, f"No frame with id {product_id}")
+        return summarizer.summary(product_id, row["name"])
 
     @app.get("/api/compare")
     def compare(ids: Annotated[list[int], Query(min_length=2, max_length=MAX_COMPARE)]):

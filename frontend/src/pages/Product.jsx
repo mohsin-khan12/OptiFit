@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, mm, money, priceText } from "../api.js";
+import Insights from "../components/Insights.jsx";
 import { useCompare } from "../compare.jsx";
 import { ErrorNote, Loading, Stars } from "../components/bits.jsx";
 import { SaveButton } from "../favorites.jsx";
@@ -192,6 +193,7 @@ function Reviews({ product, onAdded }) {
           <ReviewForm productId={product.id} onAdded={() => { setSort("newest"); setReload((x) => x + 1); onAdded(); }} />
         </div>
         <div>
+          <Insights productId={product.id} insights={product.insights} count={count} />
           {list && list.length > 0 && (
             <div className="rv-head">
               <label className="mute" htmlFor="rsort">Sort</label>
@@ -217,6 +219,7 @@ function Reviews({ product, onAdded }) {
                     <span>Comfort {r.comfort}/5</span>
                     {r.sports_use ? <span>Sport {r.sports_use}/5</span> : null}
                     {r.age_effect ? <span>{r.age_effect === "No change" ? "No change in age" : `Looks ${r.age_effect.toLowerCase()}`}</span> : null}
+                    {r.sentiment ? <span className={`sent ${r.sentiment}`}>{r.sentiment[0].toUpperCase() + r.sentiment.slice(1)}</span> : null}
                   </div>
                   {r.body && <p>{r.body}</p>}
                 </article>

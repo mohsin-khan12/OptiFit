@@ -88,9 +88,11 @@ def client(db, images, tmp_path):
     from fastapi.testclient import TestClient
 
     from optifit.api.app import create_app
+    from optifit.insights import LexiconSentiment
     from optifit.search.encoders import HashingEncoder
 
     app = create_app(db_path=db, images_dir=images, encoder=HashingEncoder(),
+                     sentiment=LexiconSentiment(), summary_client=None,
                      static_dir=tmp_path / "no-dist",
                      thumbs_dir=tmp_path / "thumbs")
     with TestClient(app) as c:

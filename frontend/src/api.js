@@ -38,6 +38,7 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(review),
     }),
+  reviewSummary: (id) => request(`/api/products/${id}/review-summary`),
   compare: (ids) => request(`/api/compare${toQuery({ ids })}`),
   search: (params) => request(`/api/search${toQuery(params)}`),
   favorites: () => request("/api/favorites"),
