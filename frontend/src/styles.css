@@ -253,9 +253,12 @@ select { border: 1px solid var(--line); background: var(--well); padding: 8px 10
 .rtags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .rtags span { font-size: 12.5px; border: 1px solid var(--line); padding: 2px 8px; border-radius: 99px; background: var(--well); }
 .raterow { display: grid; gap: 2px; font-size: 14px; }
-.agefx { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; }
-.agefx legend { padding: 0; margin-bottom: 4px; }
-.agefx .check { grid-template-columns: auto auto; }
+.agefx { font-size: 14px; }
+.agefx label { display: block; margin-bottom: 4px; }
+.agefx input[type=range] { width: 100%; margin: 0; }
+.agefx.unset input[type=range] { opacity: .45; }
+.agefx-ends { display: flex; justify-content: space-between; }
+.agefx-ends .on { font-weight: 600; }
 
 /* price check */
 .pcheck { margin-top: 48px; border-top: 1px solid var(--ink); padding-top: 20px; }
@@ -304,7 +307,7 @@ select { border: 1px solid var(--line); background: var(--well); padding: 8px 10
 .split .neg, .sw.neg { background: #c4553f; }
 .ins-summary { margin: 14px 0 0; font-style: italic; }
 .quotes { margin-top: 16px; }
-.quotes h4, .themes h4 { margin: 0 0 6px; font-weight: 500; text-transform: uppercase; letter-spacing: .04em; color: var(--mute); }
+.quotes h4, .themes h4, .byage h4 { margin: 0 0 6px; font-weight: 500; text-transform: uppercase; letter-spacing: .04em; color: var(--mute); }
 .quotes blockquote { margin: 0 0 6px; padding-left: 10px; border-left: 3px solid #3f8f5a; }
 .quotes.bad blockquote { border-left-color: #c4553f; }
 .chip { font-size: 12px; border: 1px solid var(--line); padding: 1px 7px; border-radius: 99px; margin-right: 4px; font-style: normal; }
@@ -316,3 +319,10 @@ select { border: 1px solid var(--line); background: var(--well); padding: 8px 10
 .ins-note { margin: 14px 0 0; }
 .rtags span.sent.positive { border-color: #3f8f5a; color: #2e6b43; }
 .rtags span.sent.negative { border-color: #c4553f; color: #9b3b28; }
+
+.byage { margin-top: 18px; }
+.byage table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.byage th, .byage td { text-align: left; padding: 6px 8px 6px 0; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.byage thead th { font-weight: 500; color: var(--mute); font-size: 12.5px; }
+.byage-bar { min-width: 140px; }
+.byage-bar .split { margin-bottom: 2px; }

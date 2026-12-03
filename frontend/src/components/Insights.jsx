@@ -69,6 +69,29 @@ export default function Insights({ productId, insights, count }) {
           </div>
         </div>
       )}
+      {insights.by_age?.length > 0 && (
+        <div className="byage">
+          <h4 className="small">By age group</h4>
+          <table>
+            <thead><tr><th scope="col">Age</th><th scope="col">Reviews</th><th scope="col">Sentiment</th><th scope="col">Liked most</th><th scope="col">Main complaint</th></tr></thead>
+            <tbody>
+              {insights.by_age.map((g) => (
+                <tr key={g.age_group}>
+                  <th scope="row">{g.age_group === "70+" ? "70+" : g.age_group.replace("-", "–")}</th>
+                  <td>{g.count}</td>
+                  <td className="byage-bar">
+                    <Split pos={g.positive_pct} neu={g.neutral_pct} neg={g.negative_pct}
+                           label={`${g.positive_pct}% positive, ${g.neutral_pct}% neutral, ${g.negative_pct}% negative`} />
+                    <span className="small">{g.positive_pct}% positive</span>
+                  </td>
+                  <td>{g.praise ? themeName(g.praise) : "–"}</td>
+                  <td>{g.complaint ? themeName(g.complaint) : "–"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       <p className="mute small ins-note">Sentiment and themes come from language models running on this site’s server, not from the star ratings. Most reviews here are generated samples.</p>
     </div>
   );

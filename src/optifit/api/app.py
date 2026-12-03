@@ -11,6 +11,7 @@ Endpoints (all JSON, under ``/api``):
 * ``POST /api/products/{id}/reviews``       add a review (made searchable at once)
 * ``GET  /api/products/{id}/review-summary`` one-line Claude summary of its reviews
                                             (only with ANTHROPIC_API_KEY; cached)
+* ``GET  /api/insights/age``                review sentiment and themes per age group, all frames
 * ``GET  /api/compare?ids=1&ids=2``         2 to 5 frames side by side, with their front
                                             silhouettes (mm) and a shape similarity per pair
 * ``GET  /api/search?q=...``                natural-language hybrid search
@@ -46,10 +47,10 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from optifit.data.clean import is_video
 from optifit.data.link_images import DEFAULT_IMAGES_DIR
 from optifit.data.load_raw import DEFAULT_DB, PROJECT_ROOT
-from optifit.data.reviews import AGE_EFFECTS, REVIEWS_TABLE, create_table
+from optifit.data.reviews import AGE_EFFECTS, AGE_GROUPS, REVIEWS_TABLE, create_table
 from optifit.data.silhouettes import compare_silhouettes
 from optifit.insights import (AUTO, SCHEMA as INSIGHTS_SCHEMA, ReviewSummarizer, ThemeTagger,
-                              analyse, build_insights, product_insights, store)
+                              analyse, build_insights, overall_by_age, product_insights, store)
 from optifit.pricecheck import RETAILERS, PriceChecker
 from optifit.search.engine import SearchEngine
 
@@ -118,6 +119,7 @@ class ReviewIn(BaseModel):
     sports_use: int | None = Field(default=None, ge=1, le=5)  # empty: not used for sport
     age_effect: Literal[AGE_EFFECTS] | None = None
     face_width: Literal["Narrow", "Medium", "Wide"] | None = None
+    age_group: Literal[AGE_GROUPS]  # required: insights are split by age
 
     @field_validator("author", "body", "title")
     @classmethod
@@ -414,11 +416,11 @@ SELECT * FROM base WHERE pos = 1"""
                 raise HTTPException(404, f"No frame with id {product_id}")
             cur = conn.execute(
                 f"INSERT INTO {REVIEWS_TABLE} (product_id, author, rating, title, body, comfort, "
-                f"sports_use, age_effect, face_width, created_at, is_sample) "
-                f"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
+                f"sports_use, age_effect, face_width, age_group, created_at, is_sample) "
+                f"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
                 (product_id, review.author, review.rating, review.title, review.body,
                  review.comfort, review.sports_use, review.age_effect, review.face_width,
-                 date.today().isoformat()))
+                 review.age_group, date.today().isoformat()))
             conn.commit()
             row = dict(conn.execute(f"SELECT * FROM {REVIEWS_TABLE} WHERE id = ?",
                                     (cur.lastrowid,)).fetchone())
@@ -430,6 +432,14 @@ SELECT * FROM base WHERE pos = 1"""
         engine.add_review(row)
         row["is_sample"] = False
         return row
+
+    @app.get("/api/insights/age")
+    def insights_by_age():
+        conn = db()
+        try:
+            return {"items": overall_by_age(conn)}
+        finally:
+            conn.close()
 
     @app.get("/api/products/{product_id}/review-summary")
     def review_summary(product_id: int):

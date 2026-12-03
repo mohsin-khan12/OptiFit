@@ -212,6 +212,7 @@ function Reviews({ product, onAdded }) {
                   {r.title && <h3>{r.title}</h3>}
                   <div className="mute small">
                     <b className="ink">{r.author}</b>
+                    {r.age_group ? ` · aged ${ageLabel(r.age_group)}` : ""}
                     {r.face_width ? ` · ${r.face_width} face` : ""} · {new Date(r.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
                     {r.is_sample ? <span className="badge">sample</span> : null}
                   </div>
@@ -233,7 +234,7 @@ function Reviews({ product, onAdded }) {
 }
 
 function ReviewForm({ productId, onAdded }) {
-  const empty = { author: "", rating: 0, comfort: 0, sports_use: 0, age_effect: "", title: "", body: "", face_width: "" };
+  const empty = { author: "", rating: 0, comfort: 0, sports_use: 0, age_effect: "", age_group: "", body: "", face_width: "" };
   const [f, setF] = useState(empty);
   const [state, setState] = useState({ busy: false, error: null, done: false });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -242,10 +243,11 @@ function ReviewForm({ productId, onAdded }) {
     e.preventDefault();
     if (!f.rating) return setState({ ...state, error: "Please choose a star rating." });
     if (!f.comfort) return setState({ ...state, error: "Please rate the comfort." });
+    if (!f.age_group) return setState({ ...state, error: "Please choose your age group." });
     setState({ busy: true, error: null, done: false });
     try {
       await api.addReview(productId, {
-        ...f, title: f.title || null, body: f.body.trim() || null, face_width: f.face_width || null,
+        ...f, body: f.body.trim() || null, face_width: f.face_width || null,
         sports_use: f.sports_use || null, age_effect: f.age_effect || null,
       });
       setF(empty);
@@ -263,17 +265,14 @@ function ReviewForm({ productId, onAdded }) {
       <RateRow label="Comfort" value={f.comfort} onChange={(n) => setF({ ...f, comfort: n })} />
       <RateRow label="For sport" value={f.sports_use} onChange={(n) => setF({ ...f, sports_use: n === f.sports_use ? 0 : n })}
         hint="optional, leave empty if you have not tried" />
-      <fieldset className="agefx">
-        <legend>Do they make you look…</legend>
-        {["Younger", "No change", "Older"].map((a) => (
-          <label key={a} className="check">
-            <input type="radio" name="age_effect" checked={f.age_effect === a} onChange={() => setF({ ...f, age_effect: a })} />
-            <span>{a === "No change" ? "No different" : a.toLowerCase()}</span>
-          </label>
-        ))}
-      </fieldset>
+      <AgeEffect value={f.age_effect} onChange={(a) => setF({ ...f, age_effect: a })} />
       <label>Your name<input required minLength={2} maxLength={60} value={f.author} onChange={set("author")} /></label>
-      <label>Title <span className="mute">(optional)</span><input maxLength={120} value={f.title} onChange={set("title")} /></label>
+      <label>Your age group
+        <select required value={f.age_group} onChange={set("age_group")}>
+          <option value="" disabled>Choose…</option>
+          {AGE_GROUPS.map((a) => <option key={a} value={a}>{ageLabel(a)}</option>)}
+        </select>
+      </label>
       <label>Review <span className="mute">(optional)</span><textarea minLength={10} maxLength={2000} rows={4} value={f.body} onChange={set("body")}
         placeholder="How do they fit and feel? Weight, comfort, colour…" /></label>
       <label>Your face width
@@ -286,6 +285,28 @@ function ReviewForm({ productId, onAdded }) {
       {state.error && <p className="error" role="alert">{state.error}</p>}
       {state.done && <p className="ok" role="status">Thanks! Your review is live and searchable.</p>}
     </form>
+  );
+}
+
+export const AGE_GROUPS = ["10-20", "20-30", "30-40", "40-50", "50-60", "60-70", "70+"];
+export const ageLabel = (a) => (a === "70+" ? "70 and over" : a.replace("-", "–"));
+const AGE_EFFECT_STEPS = ["Younger", "No change", "Older"];
+
+/** Younger / no different / older as a three-step slider; untouched means "not answered". */
+function AgeEffect({ value, onChange }) {
+  const idx = AGE_EFFECT_STEPS.indexOf(value);
+  return (
+    <div className={`agefx ${idx < 0 ? "unset" : ""}`}>
+      <label htmlFor="agefx">Do they make you look… <span className="mute small">{idx < 0 ? "(optional, move the slider)" : ""}</span></label>
+      <input id="agefx" type="range" min={0} max={2} step={1} value={idx < 0 ? 1 : idx}
+             aria-valuetext={idx < 0 ? "not answered" : AGE_EFFECT_STEPS[idx]}
+             onChange={(e) => onChange(AGE_EFFECT_STEPS[Number(e.target.value)])}
+             onClick={(e) => idx < 0 && onChange(AGE_EFFECT_STEPS[Number(e.target.value)])} />
+      <div className="agefx-ends small">
+        {["younger", "no different", "older"].map((t, i) => <span key={t} className={i === idx ? "on" : "mute"}>{t}</span>)}
+      </div>
+      {idx >= 0 && <button type="button" className="linkish small" onClick={() => onChange("")}>Clear</button>}
+    </div>
   );
 }
 

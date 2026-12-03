@@ -201,17 +201,26 @@ class ThemeTagger:
 
 
 # ----------------------------------------------------------------- analysis
+RATING_PROBS = {
+    5: {"negative": 0.0, "neutral": 0.1, "positive": 0.9}, 4: {"negative": 0.05, "neutral": 0.25, "positive": 0.7},
+    3: {"negative": 0.2, "neutral": 0.6, "positive": 0.2}, 2: {"negative": 0.7, "neutral": 0.25, "positive": 0.05},
+    1: {"negative": 0.9, "neutral": 0.1, "positive": 0.0},
+}
+
+
 def analyse(reviews: list[dict], sentiment, tagger: ThemeTagger) -> list[dict]:
-    """Rows for ``review_insights`` from review dicts (id, title, body)."""
+    """Rows for ``review_insights`` from review dicts (id, title, body, rating)."""
     whole = [". ".join(x for x in (r.get("title"), r.get("body")) if x) or "" for r in reviews]
     sents = [split_sentences(r.get("body")) for r in reviews]
     flat = [s for ss in sents for s in ss]
     # many reviews share sentences: run the models once per distinct text
-    uniq = list(dict.fromkeys(whole + flat))
+    uniq = [t for t in dict.fromkeys(whole + flat) if t]
     probs = dict(zip(uniq, sentiment.predict(uniq)))
     uniq_s = list(dict.fromkeys(flat))
     tags = dict(zip(uniq_s, tagger.tag(uniq_s)))
-    whole_p = [probs[t] for t in whole]
+    # a review with no words at all (title and text are optional) falls back to its stars
+    whole_p = [probs[t] if t else RATING_PROBS.get(r.get("rating"), RATING_PROBS[3])
+               for t, r in zip(whole, reviews)]
     flat_p = [probs[t] for t in flat]
     flat_t = [tags[t] for t in flat]
     rows, k = [], 0
@@ -253,7 +262,7 @@ def build_insights(db_path: Path, sentiment, encoder, batch: int = 4000) -> dict
         conn.execute(f"DELETE FROM {TABLE} WHERE model != ? OR review_id NOT IN "
                      f"(SELECT id FROM {REVIEWS_TABLE})", (tag,))
         todo = [dict(r) for r in conn.execute(
-            f"SELECT id, title, body FROM {REVIEWS_TABLE} WHERE id NOT IN "
+            f"SELECT id, title, body, rating FROM {REVIEWS_TABLE} WHERE id NOT IN "
             f"(SELECT review_id FROM {TABLE}) ORDER BY id")]
         for i in range(0, len(todo), batch):
             store(conn, analyse(todo[i:i + batch], sentiment, tagger))
@@ -275,7 +284,7 @@ def product_insights(conn: sqlite3.Connection, product_id: int) -> dict | None:
     """Sentiment mix, theme bars and top praise / complaints for one frame."""
     try:
         rows = conn.execute(
-            f"SELECT i.sentiment, i.sentences FROM {TABLE} i JOIN {REVIEWS_TABLE} r "
+            f"SELECT i.sentiment, i.sentences, r.age_group FROM {TABLE} i JOIN {REVIEWS_TABLE} r "
             f"ON r.id = i.review_id WHERE r.product_id = ?", (product_id,)).fetchall()
     except sqlite3.OperationalError:
         return None
@@ -285,7 +294,7 @@ def product_insights(conn: sqlite3.Connection, product_id: int) -> dict | None:
     n = len(rows)
     by_theme: dict[str, Counter] = defaultdict(Counter)
     quotes: dict[tuple[str, str], list[tuple[str, int]]] = defaultdict(list)
-    for _, sentences in rows:
+    for _, sentences, _ in rows:
         for s in json.loads(sentences):
             for t in s["themes"]:
                 by_theme[t][s["sentiment"]] += 1
@@ -314,6 +323,7 @@ def product_insights(conn: sqlite3.Connection, product_id: int) -> dict | None:
         return out
 
     return {
+        "by_age": by_age(rows),
         "count": n,
         "positive_pct": round(100 * mix["positive"] / n),
         "neutral_pct": round(100 * mix["neutral"] / n),
@@ -322,6 +332,53 @@ def product_insights(conn: sqlite3.Connection, product_id: int) -> dict | None:
         "praise": top("positive"),
         "complaints": top("negative"),
     }
+
+
+def by_age(rows) -> list[dict]:
+    """Sentiment mix and the most praised / criticised theme per reviewer age group.
+
+    ``rows`` are (sentiment, sentences JSON, age_group); reviews without an age
+    group are left out.
+    """
+    from optifit.data.reviews import AGE_GROUPS
+
+    groups: dict[str, list] = defaultdict(list)
+    for sentiment, sentences, age in rows:
+        if age:
+            groups[age].append((sentiment, json.loads(sentences)))
+    out = []
+    for age in AGE_GROUPS:
+        g = groups.get(age)
+        if not g:
+            continue
+        mix = Counter(x[0] for x in g)
+        good, bad = Counter(), Counter()
+        for _, sents in g:
+            for s in sents:
+                for t in s["themes"]:
+                    if s["sentiment"] == "positive":
+                        good[t] += 1
+                    elif s["sentiment"] == "negative":
+                        bad[t] += 1
+        n = len(g)
+        out.append({"age_group": age, "count": n,
+                    "positive_pct": round(100 * mix["positive"] / n),
+                    "neutral_pct": round(100 * mix["neutral"] / n),
+                    "negative_pct": round(100 * mix["negative"] / n),
+                    "praise": good.most_common(1)[0][0] if good else None,
+                    "complaint": bad.most_common(1)[0][0] if bad else None})
+    return out
+
+
+def overall_by_age(conn: sqlite3.Connection) -> list[dict]:
+    """``by_age`` over every review on the site."""
+    try:
+        rows = conn.execute(
+            f"SELECT i.sentiment, i.sentences, r.age_group FROM {TABLE} i JOIN {REVIEWS_TABLE} r "
+            f"ON r.id = i.review_id").fetchall()
+    except sqlite3.OperationalError:
+        return []
+    return by_age(rows)
 
 
 # ------------------------------------------------------------------ summary

@@ -51,12 +51,13 @@ def test_post_review_and_read_back(client):
     before = client.get("/api/products/3").json()["rating"]["count"]
     new = {"author": "Test User", "rating": 5, "title": "Great",
            "body": "Featherweight and the zebrawood temples are gorgeous.", "face_width": "Narrow",
-           "comfort": 5, "sports_use": 2, "age_effect": "Younger"}
+           "comfort": 5, "sports_use": 2, "age_effect": "Younger", "age_group": "30-40"}
     r = client.post("/api/products/3/reviews", json=new)
     assert r.status_code == 201
     created = r.json()
     assert created["is_sample"] is False and created["product_id"] == 3
     assert (created["comfort"], created["sports_use"], created["age_effect"]) == (5, 2, "Younger")
+    assert created["age_group"] == "30-40"
     reviews = client.get("/api/products/3/reviews").json()["items"]
     assert reviews[0]["id"] == created["id"]
     assert client.get("/api/products/3").json()["rating"]["count"] == before + 1
@@ -68,10 +69,11 @@ def test_post_review_and_read_back(client):
 def test_post_review_validation(client):
     bad = {"author": "A", "rating": 9, "body": "short", "comfort": 4}
     assert client.post("/api/products/3/reviews", json=bad).status_code == 422
-    ok = {"author": "Sam", "rating": 4, "body": "Nice frames overall.", "comfort": 4}
+    ok = {"author": "Sam", "rating": 4, "body": "Nice frames overall.", "comfort": 4, "age_group": "70+"}
     assert client.post("/api/products/999/reviews", json=ok).status_code == 404
     for wrong in ({"comfort": None}, {"comfort": 6}, {"sports_use": 0},
-                  {"age_effect": "Ancient"}, {"body": "too short"}):
+                  {"age_effect": "Ancient"}, {"body": "too short"},
+                  {"age_group": None}, {"age_group": "0-10"}, {"age_group": "25"}):
         assert client.post("/api/products/3/reviews", json={**ok, **wrong}).status_code == 422
 
 
@@ -79,13 +81,16 @@ def test_structured_review_without_text(client):
     """The written part is optional; the ratings alone make a review."""
     r = client.post("/api/products/7/reviews",
                     json={"author": "Runner", "rating": 5, "comfort": 5, "sports_use": 5,
-                          "age_effect": "No change", "body": "   "})
+                          "age_effect": "No change", "age_group": "20-30", "body": "   "})
     assert r.status_code == 201 and r.json()["body"] is None
     summary = client.get("/api/products/7").json()["rating"]
     assert 1 <= summary["comfort"] <= 5
     assert summary["sports_use_count"] >= 1 and 1 <= summary["sports_use"] <= 5
     assert set(summary["age_effect"]) == {"Younger", "No change", "Older"}
     assert summary["age_effect"]["No change"] >= 1
+    # no words at all: the sentiment falls back to the stars
+    by_age = client.get("/api/products/7").json()["insights"]["by_age"]
+    assert any(g["age_group"] == "20-30" and g["positive_pct"] > 0 for g in by_age)
 
 
 def test_fit_attribute_facets_and_filters(client):

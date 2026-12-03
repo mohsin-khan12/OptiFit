@@ -27,6 +27,9 @@ from optifit.data.load_raw import DEFAULT_DB
 
 REVIEWS_TABLE = "reviews"
 SEED = 7102
+# reviewer age in 10-year bands (adults and teens only: no 0-10)
+AGE_GROUPS = ("10-20", "20-30", "30-40", "40-50", "50-60", "60-70", "70+")
+_AGE_CHECK = ", ".join(f"'{a}'" for a in AGE_GROUPS)
 
 SCHEMA = f"""
 CREATE TABLE IF NOT EXISTS {REVIEWS_TABLE} (
@@ -40,6 +43,7 @@ CREATE TABLE IF NOT EXISTS {REVIEWS_TABLE} (
     sports_use INTEGER CHECK (sports_use BETWEEN 1 AND 5 OR sports_use IS NULL),
     age_effect TEXT CHECK (age_effect IN ('Younger', 'No change', 'Older') OR age_effect IS NULL),
     face_width TEXT CHECK (face_width IN ('Narrow', 'Medium', 'Wide') OR face_width IS NULL),
+    age_group TEXT CHECK (age_group IN ({_AGE_CHECK}) OR age_group IS NULL),
     created_at TEXT NOT NULL,
     is_sample INTEGER NOT NULL DEFAULT 0
 );
@@ -269,6 +273,23 @@ def create_table(conn: sqlite3.Connection) -> None:
         conn.execute(f"DROP TABLE {REVIEWS_TABLE}_old")
     else:
         conn.executescript(SCHEMA)
+    if "age_group" not in {r[1] for r in conn.execute(f"PRAGMA table_info({REVIEWS_TABLE})")}:
+        conn.execute(f"ALTER TABLE {REVIEWS_TABLE} ADD COLUMN age_group TEXT "
+                     f"CHECK (age_group IN ({_AGE_CHECK}) OR age_group IS NULL)")
+    fill_sample_age_groups(conn)
+
+
+# Sample reviewers lean towards 20 to 50, as online shoppers for frames do.
+AGE_WEIGHTS = (7, 22, 24, 19, 14, 9, 5)
+
+
+def fill_sample_age_groups(conn: sqlite3.Connection) -> int:
+    """Give sample reviews without one an age group, fixed per review id."""
+    rows = conn.execute(f"SELECT id FROM {REVIEWS_TABLE} WHERE is_sample = 1 AND age_group IS NULL").fetchall()
+    conn.executemany(f"UPDATE {REVIEWS_TABLE} SET age_group = ? WHERE id = ?",
+                     [(random.Random(SEED * 13 + r[0]).choices(AGE_GROUPS, weights=AGE_WEIGHTS)[0], r[0])
+                      for r in rows])
+    return len(rows)
 
 
 def seed_reviews(db_path: Path = DEFAULT_DB, seed: int = SEED) -> int:
@@ -289,6 +310,7 @@ def seed_reviews(db_path: Path = DEFAULT_DB, seed: int = SEED) -> int:
                 f"INSERT INTO {REVIEWS_TABLE} ({', '.join(cols)}) "
                 f"VALUES ({', '.join('?' for _ in cols)})",
                 [tuple(r[c] for c in cols) for r in reviews])
+        fill_sample_age_groups(conn)
     conn.close()
     return len(reviews)
 

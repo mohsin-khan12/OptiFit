@@ -74,12 +74,14 @@ def test_api_insights_follow_new_reviews(client):
     before = client.get("/api/products/6").json()["insights"]
     n = before["count"] if before else 0
     r = client.post("/api/products/6/reviews", json={
-        "author": "Sam", "rating": 1, "title": "Returned them", "comfort": 1,
+        "author": "Sam", "rating": 1, "comfort": 1, "age_group": "60-70",
         "body": "Far too heavy and they slide down my nose. Overpriced and flimsy."})
     assert r.status_code == 201
     after = client.get("/api/products/6").json()["insights"]
     assert after["count"] == n + 1 and after["negative_pct"] > 0
     assert any(c["theme"] in ("weight", "value", "durability", "fit") for c in after["complaints"])
+    sixty = [g for g in after["by_age"] if g["age_group"] == "60-70"]
+    assert sixty and sixty[0]["negative_pct"] > 0 and sixty[0]["complaint"] in ins.THEMES
     cmp = client.get("/api/compare", params={"ids": [6, 1]}).json()
     assert "positive_pct" in cmp["items"][0]["insights"]
 
@@ -126,3 +128,27 @@ def test_eval_scores_and_labels_file():
     assert len(rows) == 50
     assert {r["sentiment"] for r in rows} == set(ins.LABELS)
     assert all(r["themes"] <= set(ins.THEMES) for r in rows)
+
+
+def test_sample_reviews_get_age_groups_and_old_tables_upgrade(db, tmp_path):
+    from optifit.data.reviews import AGE_GROUPS, create_table
+
+    with sqlite3.connect(db) as conn:
+        groups = [r[0] for r in conn.execute("SELECT age_group FROM reviews WHERE is_sample = 1")]
+        assert groups and set(groups) <= set(AGE_GROUPS)
+    old = tmp_path / "old.db"
+    with sqlite3.connect(old) as conn:
+        conn.execute("CREATE TABLE frames (id INTEGER PRIMARY KEY)")
+        conn.execute("CREATE TABLE reviews (id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INTEGER, "
+                     "author TEXT, rating INTEGER, title TEXT, body TEXT, comfort INTEGER, sports_use INTEGER, "
+                     "age_effect TEXT, face_width TEXT, created_at TEXT, is_sample INTEGER)")
+        conn.execute("INSERT INTO reviews VALUES (1, 1, 'A', 5, 't', 'b', 5, NULL, NULL, NULL, '2026-01-01', 1)")
+        conn.execute("INSERT INTO reviews VALUES (2, 1, 'B', 4, 't', 'b', 4, NULL, NULL, NULL, '2026-01-01', 0)")
+        create_table(conn)
+        rows = dict(conn.execute("SELECT id, age_group FROM reviews").fetchall())
+    assert rows[1] in AGE_GROUPS and rows[2] is None  # only sample reviews are made up
+
+
+def test_overall_by_age(client):
+    items = client.get("/api/insights/age").json()["items"]
+    assert items and all(set(i) >= {"age_group", "count", "positive_pct", "praise", "complaint"} for i in items)
