@@ -12,10 +12,9 @@ export default function Saved() {
     refresh();
   }, [refresh]);
 
-  const compareTwo = () => {
-    compare.clear();
-    items.slice(0, 2).forEach((p) => compare.toggle(p));
-    navigate("/compare");
+  const compareAll = () => {
+    compare.set(items);
+    navigate(`/compare?ids=${items.map((p) => p.id).join(",")}`);
   };
 
   return (
@@ -29,7 +28,7 @@ export default function Saved() {
             </p>
           </div>
           {items.length >= 2 && (
-            <button className="btn s" onClick={compareTwo}>Compare the first two</button>
+            <button className="btn s" onClick={compareAll}>Compare all {items.length}</button>
           )}
         </div>
         {items.length === 0 ? (

@@ -66,7 +66,7 @@ export function SearchBar({ initial = "", autoFocus, chips = true, onSearch }) {
 }
 
 export function ProductCard({ p, why }) {
-  const { has, toggle } = useCompare();
+  const { has, toggle, full, max } = useCompare();
   const on = has(p.id);
   return (
     <article className="card">
@@ -94,8 +94,9 @@ export function ProductCard({ p, why }) {
         {p.variants > 1 ? ` · ${p.variants} colours` : ""}
       </div>
       {why && <Why why={why} />}
-      <button className="cbtn" aria-pressed={on} onClick={() => toggle(p)}>
-        {on ? "In compare ✓" : "Compare"}
+      <button className="cbtn" aria-pressed={on} onClick={() => toggle(p)} disabled={!on && full}
+        title={!on && full ? `Compare holds ${max} frames. Remove one first.` : undefined}>
+        {on ? "In compare ✓" : full ? `Compare full (${max})` : "Compare"}
       </button>
     </article>
   );

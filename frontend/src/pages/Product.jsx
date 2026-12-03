@@ -9,7 +9,7 @@ export default function Product() {
   const { id } = useParams();
   const [p, setP] = useState(null);
   const [error, setError] = useState(null);
-  const { has, toggle } = useCompare();
+  const { has, toggle, full, max } = useCompare();
 
   const load = () => api.product(id).then(setP).catch((e) => setError(e.message));
   useEffect(() => { setP(null); setError(null); load(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -67,7 +67,7 @@ export default function Product() {
                 <div><span className="mute">Temple</span><b>{mm(p.temple)}</b></div>
               </div>
               <div className="acts">
-                <button className="btn p" onClick={() => toggle(p)} aria-pressed={on}>{on ? "In compare ✓" : "Add to compare"}</button>
+                <button className="btn p" onClick={() => toggle(p)} aria-pressed={on} disabled={!on && full}>{on ? "In compare ✓" : full ? `Compare full (${max})` : "Add to compare"}</button>
                 <SaveButton p={p} big />
                 <a className="btn s" href="#write-review">Write a review</a>
                 {p.link && <a className="ulink" href={p.link} target="_blank" rel="noreferrer">View on {p.brand} site ↗</a>}

@@ -8,7 +8,7 @@ Endpoints (all JSON, under ``/api``):
 * ``GET  /api/products/{id}``               one frame with images, colours, rating summary
 * ``GET  /api/products/{id}/reviews``       its reviews, newest first
 * ``POST /api/products/{id}/reviews``       add a review (made searchable at once)
-* ``GET  /api/compare?ids=1&ids=2``         two (or more) frames side by side
+* ``GET  /api/compare?ids=1&ids=2``         2 to 5 frames side by side
 * ``GET  /api/search?q=...``                natural-language hybrid search
 * ``GET  /api/favorites``                   this visitor's saved frames (up to 5)
 * ``PUT  /api/favorites/{id}``              save a frame (409 when 5 are saved)
@@ -63,6 +63,7 @@ FILTER_COLUMNS = ("brand", "shape", "material_family", "gender", "fit", "colour_
                   "weight_class", "nose_pad")
 MEASURES = {"lens": "lens_width", "bridge": "bridge", "temple": "temple"}  # filter prefix -> column
 MAX_FAVORITES = 5
+MAX_COMPARE = 5
 SESSION_COOKIE = "optifit_session"
 FAVORITES_SCHEMA = """
 CREATE TABLE IF NOT EXISTS favorites (
@@ -386,7 +387,7 @@ SELECT * FROM base WHERE pos = 1"""
         return row
 
     @app.get("/api/compare")
-    def compare(ids: Annotated[list[int], Query(min_length=2, max_length=4)]):
+    def compare(ids: Annotated[list[int], Query(min_length=2, max_length=MAX_COMPARE)]):
         out = []
         for pid in ids:
             out.append(product(pid))

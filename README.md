@@ -26,7 +26,7 @@ uv run optifit                            # open http://127.0.0.1:8000
 * **Product page** (`/frames/<id>`): image gallery with every view and colourway, measurements, details, other colours, rating summary and reviews.
 * **Reviews**: structured feedback (overall stars, comfort 1–5, sports use 1–5 or left empty, and whether the frames make you look younger, no different or older), with the written text optional. The product page shows the averages; reviews are stored in `reviews` and are searchable at once (the ratings are added to the search text in words).
 * **Saved frames** (`/saved`): press the heart on any frame to keep up to 5. No login: the browser gets an anonymous random id in the `optifit_session` cookie and nothing else about the visitor is stored.
-* **Compare** (`/compare`): pick two frames with *Compare* and see them side by side, differences in bold.
+* **Compare** (`/compare`): pick up to five frames with *Compare* and see them side by side, differences in bold and the best price, rating and comfort marked.
 
 ## Data preparation
 
@@ -85,7 +85,7 @@ uv run optifit                            # open http://127.0.0.1:8000
 | GET | `/api/products/{id}` | one frame with images, other colours and rating summary (average, distribution, comfort, sports use, age-effect counts) |
 | GET | `/api/products/{id}/reviews` | its reviews (`sort` = newest, highest, lowest) |
 | POST | `/api/products/{id}/reviews` | add a review: `author`, `rating` 1–5, `comfort` 1–5; optional `sports_use` 1–5, `age_effect` (Younger, No change, Older), `body` (10+ characters), `title`, `face_width` |
-| GET | `/api/compare?ids=1&ids=2` | 2–4 frames side by side |
+| GET | `/api/compare?ids=1&ids=2` | 2–5 frames side by side |
 | GET | `/api/search?q=…` | hybrid search; also accepts the catalogue filters and `limit` |
 | GET | `/api/favorites` | this visitor's saved frames (`ids`, `items`, `max` = 5) |
 | PUT | `/api/favorites/{id}` | save a frame; 409 when 5 are already saved, 404 for an unknown frame |

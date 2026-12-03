@@ -185,8 +185,17 @@ select { border: 1px solid var(--line); background: var(--well); padding: 8px 10
 .cmpbox { background: var(--well); box-shadow: var(--shadow); padding: clamp(8px, 2vw, 24px); }
 .cmp table { width: 100%; border-collapse: collapse; min-width: 560px; }
 .cmp th, .cmp td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
-.cmp thead th { vertical-align: bottom; width: 40%; }
-.cmp thead th:first-child { width: 20%; }
+.cmp table { table-layout: fixed; }
+.cmp thead th { vertical-align: bottom; }
+.cmp thead th:first-child { width: 150px; }
+.cmp table.cols-3 { min-width: 760px; }
+.cmp table.cols-4 { min-width: 960px; }
+.cmp table.cols-5 { min-width: 1140px; }
+.cmp table.cols-4 .nm, .cmp table.cols-5 .nm { font-size: 22px; }
+.cmp table.cols-4 th, .cmp table.cols-4 td, .cmp table.cols-5 th, .cmp table.cols-5 td { padding: 10px 10px; font-size: 14px; overflow-wrap: anywhere; }
+.cmp thead { position: sticky; top: 0; }
+.cbtn:disabled, .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.tray-nm { max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cmp tbody th { font-weight: 500; color: var(--mute); }
 .cmp td.num { font-variant-numeric: tabular-nums; }
 .cmp tr.diff td { font-weight: 600; }

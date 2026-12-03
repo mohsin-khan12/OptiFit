@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, mm, priceText } from "../api.js";
-import { useCompare } from "../compare.jsx";
+import { MAX_COMPARE, useCompare } from "../compare.jsx";
 import { ErrorNote, Loading, SearchBar, Stars } from "../components/bits.jsx";
 
 const ROWS = [
@@ -31,7 +31,7 @@ const ROWS = [
 export default function Compare() {
   const [params] = useSearchParams();
   const { items, remove } = useCompare();
-  const ids = (params.get("ids") || items.map((i) => i.id).join(",")).split(",").filter(Boolean);
+  const ids = (params.get("ids") || items.map((i) => i.id).join(",")).split(",").filter(Boolean).slice(0, MAX_COMPARE);
   const key = ids.join(",");
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
@@ -46,9 +46,9 @@ export default function Compare() {
     return (
       <section className="band">
         <div className="wrap narrow">
-          <h1 className="h1-sm">Compare two frames</h1>
+          <h1 className="h1-sm">Compare frames</h1>
           <p className="lead">
-            {ids.length === 1 ? "You have picked one frame. " : ""}Press <b>Compare</b> on any two frames to see them side by side.
+            {ids.length === 1 ? "You have picked one frame. " : ""}Press <b>Compare</b> on two to {MAX_COMPARE} frames to see them side by side.
             Find them by search or in the <Link to="/frames">catalogue</Link>.
           </p>
           <SearchBar />
@@ -63,11 +63,11 @@ export default function Compare() {
         {error ? <ErrorNote error={error} /> : !data ? <Loading /> : (
           <>
             <div className="rhead">
-              <h1 className="h1-sm">Compare {data.map((p) => p.name).join(" and ")}</h1>
+              <h1 className="h1-sm">{data.length === 2 ? `Compare ${data.map((p) => p.name).join(" and ")}` : `Comparing ${data.length} frames`}</h1>
               <span className="mute">Differences are marked in bold</span>
             </div>
             <div className="scroll cmpbox">
-              <table>
+              <table className={`cols-${data.length}`}>
                 <thead>
                   <tr>
                     <th scope="col"><span className="sr">Detail</span></th>

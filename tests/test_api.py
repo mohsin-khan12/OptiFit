@@ -145,6 +145,9 @@ def test_compare(client):
     body = client.get("/api/compare", params={"ids": [1, 5]}).json()
     assert [p["id"] for p in body["items"]] == [1, 5]
     assert client.get("/api/compare", params={"ids": [1]}).status_code == 422
+    five = client.get("/api/compare", params={"ids": [1, 3, 4, 5, 6]}).json()
+    assert [p["id"] for p in five["items"]] == [1, 3, 4, 5, 6]
+    assert client.get("/api/compare", params={"ids": [1, 2, 3, 4, 5, 6]}).status_code == 422
     assert client.get("/api/compare", params={"ids": [1, 999]}).status_code == 404
 
 
