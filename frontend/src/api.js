@@ -1,0 +1,51 @@
+// Small wrapper around the OptiFit JSON API.
+
+function toQuery(params) {
+  const q = new URLSearchParams();
+  Object.entries(params || {}).forEach(([k, v]) => {
+    if (v === undefined || v === null || v === "") return;
+    (Array.isArray(v) ? v : [v]).forEach((x) => q.append(k, x));
+  });
+  const s = q.toString();
+  return s ? `?${s}` : "";
+}
+
+async function request(path, options) {
+  const res = await fetch(path, options);
+  if (!res.ok) {
+    let detail = res.statusText;
+    try {
+      const body = await res.json();
+      detail = Array.isArray(body.detail)
+        ? body.detail.map((d) => `${d.loc?.slice(-1)[0]}: ${d.msg}`).join("; ")
+        : body.detail || detail;
+    } catch {
+      /* not JSON */
+    }
+    throw new Error(detail);
+  }
+  return res.json();
+}
+
+export const api = {
+  facets: () => request("/api/facets"),
+  products: (params) => request(`/api/products${toQuery(params)}`),
+  product: (id) => request(`/api/products/${id}`),
+  reviews: (id, sort = "newest") => request(`/api/products/${id}/reviews${toQuery({ sort })}`),
+  addReview: (id, review) =>
+    request(`/api/products/${id}/reviews`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(review),
+    }),
+  compare: (ids) => request(`/api/compare${toQuery({ ids })}`),
+  search: (params) => request(`/api/search${toQuery(params)}`),
+};
+
+export const money = (n) =>
+  n === null || n === undefined ? "Price not listed" : `$${Math.round(n).toLocaleString("en-US")}`;
+
+export const priceText = (p) =>
+  p.price_max && p.price_max > p.price ? `${money(p.price)} to ${money(p.price_max)}` : money(p.price);
+
+export const mm = (n) => (n === null || n === undefined ? "–" : `${n % 1 ? n.toFixed(1) : n} mm`);

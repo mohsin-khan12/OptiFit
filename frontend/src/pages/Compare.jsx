@@ -1,0 +1,111 @@
+import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { api, mm, priceText } from "../api.js";
+import { useCompare } from "../compare.jsx";
+import { ErrorNote, Loading, SearchBar, Stars } from "../components/bits.jsx";
+
+const ROWS = [
+  ["Brand", (p) => p.brand],
+  ["Model", (p) => p.model],
+  ["Price", (p) => priceText(p), (p) => p.price, "low"],
+  ["Rating", (p) => (p.rating.count ? <><Stars value={p.rating.average} /> {p.rating.average.toFixed(1)} ({p.rating.count})</> : "No reviews"), (p) => p.rating.average, "high"],
+  ["Shape", (p) => p.shape || "Not listed"],
+  ["Material", (p) => p.material],
+  ["Colour", (p) => p.colour],
+  ["For", (p) => p.gender],
+  ["Fit", (p) => p.fit],
+  ["Lens width", (p) => mm(p.lens_width), (p) => p.lens_width],
+  ["Bridge", (p) => mm(p.bridge), (p) => p.bridge],
+  ["Temple", (p) => mm(p.temple), (p) => p.temple],
+  ["Lens height", (p) => mm(p.lens_height), (p) => p.lens_height],
+  ["Frame width", (p) => (p.frame_width ? `about ${mm(p.frame_width)}` : "–"), (p) => p.frame_width],
+  ["Colours", (p) => p.colour_count || 1],
+  ["Made in", (p) => p.made_in || "–"],
+];
+
+export default function Compare() {
+  const [params] = useSearchParams();
+  const { items, remove } = useCompare();
+  const ids = (params.get("ids") || items.map((i) => i.id).join(",")).split(",").filter(Boolean);
+  const key = ids.join(",");
+  const [data, setData] = useState(null);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    if (ids.length < 2) { setData(null); return; }
+    setError(null);
+    api.compare(ids).then((r) => setData(r.items)).catch((e) => setError(e.message));
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (ids.length < 2) {
+    return (
+      <section className="band">
+        <div className="wrap narrow">
+          <h1 className="h1-sm">Compare two frames</h1>
+          <p className="lead">
+            {ids.length === 1 ? "You have picked one frame. " : ""}Press <b>Compare</b> on any two frames to see them side by side.
+            Find them by search or in the <Link to="/frames">catalogue</Link>.
+          </p>
+          <SearchBar />
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section className="band cmp">
+      <div className="wrap">
+        {error ? <ErrorNote error={error} /> : !data ? <Loading /> : (
+          <>
+            <div className="rhead">
+              <h1 className="h1-sm">Compare {data.map((p) => p.name).join(" and ")}</h1>
+              <span className="mute">Differences are marked in bold</span>
+            </div>
+            <div className="scroll cmpbox">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col"><span className="sr">Detail</span></th>
+                    {data.map((p) => (
+                      <th scope="col" key={p.id}>
+                        <Link to={`/frames/${p.id}`} className="cw"><img src={p.images?.[0]?.large || p.thumbnail} alt="" /></Link>
+                        <div className="mute small">{p.brand}</div>
+                        <Link to={`/frames/${p.id}`} className="nm serif">{p.name}</Link>
+                        {items.some((i) => i.id === p.id) && (
+                          <div><button className="linkish small" onClick={() => remove(p.id)}>Remove</button></div>
+                        )}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {ROWS.map(([label, show, val, better]) => {
+                    const differ = new Set(data.map((p) => String(val ? val(p) : show(p)))).size > 1;
+                    let best = null;
+                    if (better && val) {
+                      const nums = data.map(val).filter((v) => v !== null && v !== undefined);
+                      if (nums.length === data.length && new Set(nums).size > 1)
+                        best = better === "low" ? Math.min(...nums) : Math.max(...nums);
+                    }
+                    return (
+                      <tr key={label} className={differ ? "diff" : ""}>
+                        <th scope="row">{label}</th>
+                        {data.map((p) => (
+                          <td key={p.id} className="num">
+                            {show(p) ?? "–"}
+                            {best !== null && val(p) === best && <span className="best">{better === "low" ? "lower" : "higher"}</span>}
+                          </td>
+                        ))}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <p className="note">Measurements are from each brand’s product page. Fit is the brand’s stated fit, or estimated from the frame width (2 × lens + bridge).</p>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}

@@ -6,13 +6,21 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.163.1",
+    "numpy>=2.5.5",
     "pandas>=3.1.1",
+    "pillow>=13.0.0",
+    "sentence-transformers>=6.3.0",
     "uvicorn[standard]>=0.54.0",
 ]
 
 [project.scripts]
 optifit = "optifit:main"
 optifit-load-raw = "optifit.data.load_raw:main"
+optifit-link-images = "optifit.data.link_images:main"
+optifit-build-products = "optifit.data.build_products:main"
+optifit-clean = "optifit.data.clean:main"
+optifit-seed-reviews = "optifit.data.reviews:main"
+optifit-prepare = "optifit.prepare:main"
 
 [build-system]
 requires = ["uv_build>=0.12.10,<0.13.0"]
@@ -23,3 +31,13 @@ dev = [
     "httpx>=0.28.1",
     "pytest>=9.2.0",
 ]
+notebooks = [
+    "ipykernel>=7.4.0",
+    "jupyter>=1.1.1",
+    "matplotlib>=3.11.2",
+    "seaborn>=0.13.2",
+]
+
+# `uv sync` installs the dev tools and the notebook packages (Jupyter, matplotlib, seaborn) by default.
+[tool.uv]
+default-groups = ["dev", "notebooks"]

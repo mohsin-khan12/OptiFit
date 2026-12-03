@@ -17,3 +17,10 @@ wheels/
 .ipynb_checkpoints/
 data/processed/*
 !data/processed/.gitkeep
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
+# Product images (about 5.5 GB) stay local
+Images/
