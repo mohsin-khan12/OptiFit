@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useCompare } from "../compare.jsx";
 import { ProductCard } from "../components/bits.jsx";
+import PriceCheck from "../components/PriceCheck.jsx";
 import { useFavorites } from "../favorites.jsx";
 
 export default function Saved() {
@@ -37,7 +38,10 @@ export default function Saved() {
             <Link to="/frames">Browse frames</Link>.
           </div>
         ) : (
-          <div className="grid">{items.map((p) => <ProductCard key={p.id} p={p} />)}</div>
+          <>
+            <div className="grid">{items.map((p) => <ProductCard key={p.id} p={p} />)}</div>
+            <PriceCheck count={items.length} />
+          </>
         )}
       </div>
     </section>

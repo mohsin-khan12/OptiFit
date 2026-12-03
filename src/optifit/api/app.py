@@ -13,6 +13,8 @@ Endpoints (all JSON, under ``/api``):
 * ``GET  /api/favorites``                   this visitor's saved frames (up to 5)
 * ``PUT  /api/favorites/{id}``              save a frame (409 when 5 are saved)
 * ``DELETE /api/favorites/{id}``            remove a saved frame
+* ``POST /api/favorites/price-check``       AED prices of the saved frames at three UAE
+                                            retailers, via Claude web search (cached 4 h)
 
 Favourites need no login: the visitor gets an anonymous random id in the
 ``optifit_session`` cookie, and nothing else about them is stored.
@@ -41,6 +43,7 @@ from optifit.data.clean import is_video
 from optifit.data.link_images import DEFAULT_IMAGES_DIR
 from optifit.data.load_raw import DEFAULT_DB, PROJECT_ROOT
 from optifit.data.reviews import AGE_EFFECTS, REVIEWS_TABLE, create_table
+from optifit.pricecheck import RETAILERS, PriceChecker
 from optifit.search.engine import SearchEngine
 
 DEFAULT_STATIC = PROJECT_ROOT / "frontend" / "dist"
@@ -145,7 +148,7 @@ def card(row: dict) -> dict:
 
 
 def create_app(db_path: Path = DEFAULT_DB, images_dir: Path = DEFAULT_IMAGES_DIR,
-               encoder=None,
+               encoder=None, price_client=None,
                static_dir: Path = DEFAULT_STATIC, thumbs_dir: Path = DEFAULT_THUMBS) -> FastAPI:
     db_path, images_dir, thumbs_dir = Path(db_path), Path(images_dir), Path(thumbs_dir)
     if encoder is None:
@@ -163,6 +166,8 @@ def create_app(db_path: Path = DEFAULT_DB, images_dir: Path = DEFAULT_IMAGES_DIR
     app = FastAPI(title="OptiFit API", version="1.0",
                   description="Discover, compare and match optical frames.")
     app.state.engine = engine
+    prices = PriceChecker(db_path, client=price_client)
+    app.state.prices = prices
 
     def db() -> sqlite3.Connection:
         conn = sqlite3.connect(db_path)
@@ -468,6 +473,21 @@ SELECT * FROM base WHERE pos = 1"""
         finally:
             conn.close()
         return saved(sid)
+
+    @app.post("/api/favorites/price-check")
+    def price_check(sid: Annotated[str, Depends(session_id)], refresh: bool = False):
+        """Current AED prices of this visitor's saved frames at the three retailers."""
+        ids = saved(sid)["ids"]
+        conn = db()
+        try:
+            frames = {r["id"]: dict(r) for r in conn.execute(
+                f"SELECT * FROM frames WHERE id IN ({','.join('?' for _ in ids)})", ids)} if ids else {}
+        finally:
+            conn.close()
+        cards = fetch_cards(ids)
+        results = prices.check_many([frames[i] for i in ids if i in frames], refresh=refresh)
+        return {"configured": prices.configured, "retailers": list(RETAILERS),
+                "items": [{**r, "product": cards.get(r["product_id"])} for r in results]}
 
     # ----------------------------------------------------------------- files
     @app.get("/thumbs/{width}/{path:path}")

@@ -43,6 +43,8 @@ export const api = {
   favorites: () => request("/api/favorites"),
   save: (id) => request(`/api/favorites/${id}`, { method: "PUT" }),
   unsave: (id) => request(`/api/favorites/${id}`, { method: "DELETE" }),
+  priceCheck: (refresh = false) =>
+    request(`/api/favorites/price-check${refresh ? "?refresh=true" : ""}`, { method: "POST" }),
 };
 
 export const money = (n) =>

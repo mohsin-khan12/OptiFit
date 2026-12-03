@@ -25,6 +25,7 @@ uv run optifit                            # open http://127.0.0.1:8000
 * **Catalogue** (`/frames`): filters for brand, shape, material, gender, fit, colour, weight, suited activities, nose pads, price, and lens width / bridge / temple ranges in mm; sorting; colours of one model shown once.
 * **Product page** (`/frames/<id>`): image gallery with every view and colourway, measurements, details, other colours, rating summary and reviews.
 * **Reviews**: structured feedback (overall stars, comfort 1–5, sports use 1–5 or left empty, and whether the frames make you look younger, no different or older), with the written text optional. The product page shows the averages; reviews are stored in `reviews` and are searchable at once (the ratings are added to the search text in words).
+* **Price check** (on `/saved`): finds current AED prices of the saved frames at three UAE retailers (Yateem Optician, Magrabi, Dubai Optical). See [Price check](#price-check) below.
 * **Saved frames** (`/saved`): press the heart on any frame to keep up to 5. No login: the browser gets an anonymous random id in the `optifit_session` cookie and nothing else about the visitor is stored.
 * **Compare** (`/compare`): pick up to five frames with *Compare* and see them side by side, differences in bold and the best price, rating and comfort marked.
 
@@ -90,8 +91,23 @@ uv run optifit                            # open http://127.0.0.1:8000
 | GET | `/api/favorites` | this visitor's saved frames (`ids`, `items`, `max` = 5) |
 | PUT | `/api/favorites/{id}` | save a frame; 409 when 5 are already saved, 404 for an unknown frame |
 | DELETE | `/api/favorites/{id}` | remove a saved frame |
+| POST | `/api/favorites/price-check` | AED prices of the saved frames at the three retailers (`refresh=true` skips the 4-hour cache) |
 
 Images are served at `/images/<Brand>/<file>`; resized WebP copies at `/thumbs/<160|480|960>/<Brand>/<file>` are made on first request and cached in `data/processed/thumbs/`.
+
+## Price check
+
+The **Price check** button on the Saved page looks up each saved frame at Yateem Optician (yateem.com), Magrabi (magrabi.com) and Dubai Optical (dubaioptical.com). The shops' own sites are not scraped: Magrabi's terms forbid automated collection and Yateem's robots.txt blocks its search and API. Instead, one Claude API request per frame (`claude-opus-5-5`, all frames in parallel) uses Anthropic's server-side **web search**, limited to those three domains, and reports its findings through a strict `report_prices` tool: retailer, AED price, product link, matched model and colour, and confidence (`src/optifit/pricecheck.py`).
+
+The answer is checked in code before it is shown: the link must be on that shop's domain and among the pages the search returned (otherwise confidence is lowered), the matched model number must equal the frame's, and prices must be positive. Each price is shown with its link, the time it was checked and a note that it came from web search; shops without the frame show "Not found", failures show "Couldn't check". Results are cached in the `price_checks` table for 4 hours. A check takes about 20 to 40 seconds and costs a few cents per frame.
+
+Setup: put your Anthropic API key in a `.env` file in the project root (it is git-ignored), then restart `uv run optifit`:
+
+```
+ANTHROPIC_API_KEY=sk-ant-...
+```
+
+`.env.example` shows the format. Without a key the button explains how to set it up. The tests use a recorded fake client, so they need no key or network.
 
 ## Tests
 
