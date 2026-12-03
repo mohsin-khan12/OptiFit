@@ -1,7 +1,9 @@
 """Tests for query parsing and the hybrid search engine."""
 
 from optifit.search.encoders import HashingEncoder
-from optifit.search.engine import SearchEngine
+import numpy as np
+
+from optifit.search.engine import SearchEngine, connect
 from optifit.search.query import parse_query
 
 
@@ -26,7 +28,7 @@ def test_round_face_is_not_round_shape():
 
 
 def _engine(db, tmp_path):
-    return SearchEngine(db, HashingEncoder(), tmp_path / "idx.npz")
+    return SearchEngine(db, HashingEncoder())
 
 
 def test_model_number_ranks_first_and_groups_colours(db, tmp_path):
@@ -51,7 +53,65 @@ def test_relaxes_filters_when_nothing_matches(db, tmp_path):
 def test_new_review_is_searchable_and_index_is_cached(db, tmp_path):
     e = _engine(db, tmp_path)
     before = len(e.review_ids)
-    e.add_review(99999, 6, "Zebra", "Perfect zebrawood feel")
+    e.add_review({"id": 99999, "product_id": 6, "title": "Zebra", "body": "Perfect zebrawood feel",
+                  "comfort": 4, "sports_use": None, "age_effect": None})
     assert e.search("zebrawood").hits[0].id == 6
-    again = _engine(db, tmp_path)  # reloads vectors from the .npz
-    assert len(again.review_ids) == before  # 99999 is not in the DB, so it is not kept
+    again = _engine(db, tmp_path)  # reloads; 99999 is not in the reviews table, so it is dropped
+    assert len(again.review_ids) == before
+    conn = connect(db)
+    assert conn.execute("SELECT 1 FROM vec_reviews WHERE rowid = 99999").fetchone() is None
+    conn.close()
+
+
+def test_vectors_live_in_sqlite_vec(db, tmp_path):
+    e = _engine(db, tmp_path)
+    conn = connect(db)
+    try:
+        n_products = conn.execute("SELECT COUNT(*) FROM vec_products").fetchone()[0]
+        n_reviews = conn.execute("SELECT COUNT(*) FROM vec_reviews").fetchone()[0]
+        meta = dict(conn.execute("SELECT key, value FROM vec_meta").fetchall())
+        # a k-nearest-neighbour query straight in SQL: frame 6's own vector finds frame 6
+        vec = conn.execute("SELECT embedding FROM vec_products WHERE rowid = 6").fetchone()[0]
+        top = conn.execute("SELECT rowid, distance FROM vec_products WHERE embedding MATCH ? "
+                           "AND k = 3", (vec,)).fetchall()
+    finally:
+        conn.close()
+    assert n_products == 7 and n_reviews == len(e.review_ids) > 0
+    assert meta["encoder"] == "hashing-384" and meta["dim"] == "384"
+    assert top[0][0] == 6 and abs(top[0][1]) < 1e-6
+
+
+def test_sqlite_vec_scores_match_plain_cosine(db, tmp_path):
+    """The store returns the same similarities as numpy would, so ranking is unchanged."""
+    e = _engine(db, tmp_path)
+    qv = e.encoder.encode(["round titanium frames"])[0]
+    sem_p, _, _ = e._semantic(qv)
+    plain = e.encoder.encode([f["description"] for f in e.frames]) @ qv
+    assert np.allclose(sem_p, plain, atol=1e-5)
+
+
+def test_vectors_rebuild_when_descriptions_change(db, tmp_path):
+    _engine(db, tmp_path)
+    conn = connect(db)
+    old = conn.execute("SELECT value FROM vec_meta WHERE key = 'fingerprint'").fetchone()[0]
+    conn.execute("UPDATE frames SET description = 'A completely new paragraph.' WHERE id = 6")
+    conn.commit()
+    conn.close()
+    e = _engine(db, tmp_path)
+    conn = connect(db)
+    new = conn.execute("SELECT value FROM vec_meta WHERE key = 'fingerprint'").fetchone()[0]
+    conn.close()
+    assert new != old
+    assert e.search("completely new paragraph").hits[0].id == 6
+
+
+def test_reseeded_reviews_replace_old_vectors(db, tmp_path):
+    from optifit.data.reviews import seed_reviews
+
+    _engine(db, tmp_path)
+    seed_reviews(db)  # deletes and rewrites the sample reviews with new ids
+    e = _engine(db, tmp_path)
+    conn = connect(db)
+    stored = {r[0] for r in conn.execute("SELECT rowid FROM vec_reviews")}
+    conn.close()
+    assert stored == set(e.review_ids)

@@ -1,21 +1,26 @@
 import { useEffect } from "react";
 import { Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { useCompare } from "./compare.jsx";
+import { useFavorites } from "./favorites.jsx";
 import CompareTray from "./components/CompareTray.jsx";
 import Home from "./pages/Home.jsx";
 import Catalogue from "./pages/Catalogue.jsx";
 import SearchPage from "./pages/SearchPage.jsx";
 import Product from "./pages/Product.jsx";
 import Compare from "./pages/Compare.jsx";
+import Saved from "./pages/Saved.jsx";
 
 function ScrollToTop() {
   const { pathname } = useLocation();
-  useEffect(() => window.scrollTo(0, 0), [pathname]);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
   return null;
 }
 
 export default function App() {
   const { items } = useCompare();
+  const saved = useFavorites();
   return (
     <>
       <ScrollToTop />
@@ -26,6 +31,9 @@ export default function App() {
           <nav aria-label="Main">
             <NavLink to="/frames">Frames</NavLink>
             <NavLink to="/search">Search</NavLink>
+            <NavLink to="/saved">
+              Saved{saved.ids.length ? <span className="count">{saved.ids.length}</span> : null}
+            </NavLink>
             <NavLink to="/compare">
               Compare{items.length ? <span className="count">{items.length}</span> : null}
             </NavLink>
@@ -40,6 +48,7 @@ export default function App() {
           <Route path="/frames/:id" element={<Product />} />
           <Route path="/search" element={<SearchPage />} />
           <Route path="/compare" element={<Compare />} />
+          <Route path="/saved" element={<Saved />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
@@ -48,7 +57,7 @@ export default function App() {
         <div className="wrap foot">
           <span><b className="serif">OptiFit</b> · Optical frames from five houses</span>
           <span>
-            <Link to="/frames">Catalogue</Link> · <Link to="/search">Search</Link> · <Link to="/compare">Compare</Link>
+            <Link to="/frames">Catalogue</Link> · <Link to="/search">Search</Link> · <Link to="/saved">Saved</Link> · <Link to="/compare">Compare</Link>
           </span>
           <span>MAAI-7102 course project, 2026. Reviews marked “sample” are generated.</span>
         </div>

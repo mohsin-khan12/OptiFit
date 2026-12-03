@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { priceText } from "../api.js";
 import { useCompare } from "../compare.jsx";
+import { SaveButton } from "../favorites.jsx";
 
 export const EXAMPLES = [
   "lightweight round titanium frames under $400",
@@ -26,7 +27,9 @@ export function Stars({ value, size }) {
 export function SearchBar({ initial = "", autoFocus, chips = true, onSearch }) {
   const [q, setQ] = useState(initial);
   const navigate = useNavigate();
-  useEffect(() => setQ(initial), [initial]);
+  useEffect(() => {
+    setQ(initial);
+  }, [initial]);
   const go = (text) => {
     const t = text.trim();
     if (!t) return;
@@ -70,6 +73,7 @@ export function ProductCard({ p, why }) {
       <Link to={`/frames/${p.id}`} className="well" aria-label={`View ${p.brand} ${p.name}`}>
         {p.image ? <img src={p.image} alt="" loading="lazy" /> : <span className="mute">No image</span>}
       </Link>
+      <SaveButton p={p} />
       <div className="br">{p.brand}</div>
       <div className="meta">
         <Link to={`/frames/${p.id}`} className="nm">{p.name}</Link>
@@ -77,6 +81,7 @@ export function ProductCard({ p, why }) {
       </div>
       <div className="br small">
         {[p.shape, p.material, p.colour].filter(Boolean).join(" · ")}
+        {p.weight_class === "Light" ? " · Light" : ""}
       </div>
       <div className="br small">
         {p.review_count ? (

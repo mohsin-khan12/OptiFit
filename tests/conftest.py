@@ -91,7 +91,7 @@ def client(db, images, tmp_path):
     from optifit.search.encoders import HashingEncoder
 
     app = create_app(db_path=db, images_dir=images, encoder=HashingEncoder(),
-                     index_path=tmp_path / "index.npz", static_dir=tmp_path / "no-dist",
+                     static_dir=tmp_path / "no-dist",
                      thumbs_dir=tmp_path / "thumbs")
     with TestClient(app) as c:
         yield c

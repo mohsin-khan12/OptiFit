@@ -35,13 +35,38 @@ CREATE TABLE IF NOT EXISTS {REVIEWS_TABLE} (
     author TEXT NOT NULL,
     rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
     title TEXT,
-    body TEXT NOT NULL,
+    body TEXT,
+    comfort INTEGER NOT NULL CHECK (comfort BETWEEN 1 AND 5),
+    sports_use INTEGER CHECK (sports_use BETWEEN 1 AND 5 OR sports_use IS NULL),
+    age_effect TEXT CHECK (age_effect IN ('Younger', 'No change', 'Older') OR age_effect IS NULL),
     face_width TEXT CHECK (face_width IN ('Narrow', 'Medium', 'Wide') OR face_width IS NULL),
     created_at TEXT NOT NULL,
     is_sample INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_reviews_product ON {REVIEWS_TABLE}(product_id);
 """
+
+# Structured feedback (from the proposal): comfort 1-5, sports use 1-5 (empty when
+# the reviewer did not use them for sport), perceived age effect, optional text.
+AGE_EFFECTS = ("Younger", "No change", "Older")
+
+
+def review_search_text(r: dict) -> str:
+    """The text a review is searched by: its words plus its structured ratings in words."""
+    parts = [p for p in (r.get("title"), r.get("body")) if p]
+    comfort, sport, age = r.get("comfort"), r.get("sports_use"), r.get("age_effect")
+    if comfort is not None:
+        parts.append({5: "Extremely comfortable.", 4: "Comfortable.", 3: "Comfort is okay.",
+                      2: "Not very comfortable.", 1: "Uncomfortable."}[comfort])
+    if sport is not None:
+        parts.append({5: "Excellent for sport, workouts and running.", 4: "Good for sport.",
+                      3: "Okay for sport.", 2: "Not great for sport, they move.",
+                      1: "Useless for sport."}[sport])
+    if age == "Younger":
+        parts.append("They make me look younger.")
+    elif age == "Older":
+        parts.append("They make me look older.")
+    return " ".join(p.rstrip(".") + "." for p in parts)
 
 FIRST_NAMES = [
     "Layla", "Omar", "Priya", "James", "Sofia", "Wei", "Fatima", "Lucas", "Aisha", "Daniel",
@@ -196,12 +221,30 @@ def make_review(f: dict, rng: random.Random) -> dict:
                                      "Good, but I expected more at this price."]))
     elif rating == 4 and rng.random() < 0.5:
         sentences.append("Only a small niggle, otherwise very happy.")
+    # Structured ratings follow the overall rating and the frame's facts.
+    comfort = rating + {"Light": 1, "Heavier": -1}.get(f.get("weight_class"), 0)
+    if f["fit"] and face != f["fit"]:
+        comfort -= 1
+    comfort = max(1, min(5, comfort + rng.choice([-1, 0, 0, 0])))
+    sporty = "Sport" in (f.get("activities") or "")
+    if sporty or rng.random() < 0.3:
+        base = 4 if sporty else 3
+        base += {"Light": 1}.get(f.get("weight_class"), 0) - (0 if good else 2)
+        sports_use = max(1, min(5, base + rng.choice([-1, 0, 0, 1])))
+    else:
+        sports_use = None
+    age_effect = rng.choices(list(AGE_EFFECTS) + [None],
+                             weights=[40, 40, 12, 8] if good else [12, 48, 30, 10])[0]
     return {
         "product_id": f["id"],
         "author": f"{rng.choice(FIRST_NAMES)} {rng.choice(INITIALS)}.",
         "rating": rating,
         "title": rng.choice(TITLES[rating]),
-        "body": " ".join(sentences),
+        # the text is optional: about one sample review in eight has none
+        "body": None if rng.random() < 0.12 else " ".join(sentences),
+        "comfort": comfort,
+        "sports_use": sports_use,
+        "age_effect": age_effect,
         "face_width": face,
         "created_at": (date(2025, 1, 1) + timedelta(days=rng.randint(0, 690))).isoformat(),
         "is_sample": 1,
@@ -209,7 +252,23 @@ def make_review(f: dict, rng: random.Random) -> dict:
 
 
 def create_table(conn: sqlite3.Connection) -> None:
-    conn.executescript(SCHEMA)
+    """Create ``reviews``, upgrading a table from before the structured fields.
+
+    An old table is rebuilt with the new columns; its reviews are kept, with
+    comfort set to their overall rating and the other new fields empty.
+    """
+    cols = {r[1] for r in conn.execute(f"PRAGMA table_info({REVIEWS_TABLE})")}
+    if cols and "comfort" not in cols:
+        conn.execute(f"ALTER TABLE {REVIEWS_TABLE} RENAME TO {REVIEWS_TABLE}_old")
+        conn.execute("DROP INDEX IF EXISTS idx_reviews_product")
+        conn.executescript(SCHEMA)
+        conn.execute(
+            f"INSERT INTO {REVIEWS_TABLE} (id, product_id, author, rating, title, body, comfort, "
+            f"face_width, created_at, is_sample) SELECT id, product_id, author, rating, title, body, "
+            f"rating, face_width, created_at, is_sample FROM {REVIEWS_TABLE}_old")
+        conn.execute(f"DROP TABLE {REVIEWS_TABLE}_old")
+    else:
+        conn.executescript(SCHEMA)
 
 
 def seed_reviews(db_path: Path = DEFAULT_DB, seed: int = SEED) -> int:

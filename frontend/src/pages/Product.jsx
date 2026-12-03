@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { api, mm, money, priceText } from "../api.js";
 import { useCompare } from "../compare.jsx";
 import { ErrorNote, Loading, Stars } from "../components/bits.jsx";
+import { SaveButton } from "../favorites.jsx";
 
 export default function Product() {
   const { id } = useParams();
@@ -25,6 +26,9 @@ export default function Product() {
     ["Frame", p.frame_type],
     ["For", p.gender],
     ["Fit", p.fit && `${p.fit}${p.fit_source === "frame width" ? " (from frame width)" : ""}`],
+    ["Weight", p.weight_class && `${p.weight_class}${p.weight_source === "material" ? " (from material)" : ""}`],
+    ["Nose pads", p.nose_pad],
+    ["Suited to", p.activities],
     ["Lens height", p.lens_height && mm(p.lens_height)],
     ["Frame width", p.frame_width && `about ${mm(p.frame_width)}`],
     ["Sizes", p.sizes_available],
@@ -64,6 +68,7 @@ export default function Product() {
               </div>
               <div className="acts">
                 <button className="btn p" onClick={() => toggle(p)} aria-pressed={on}>{on ? "In compare ✓" : "Add to compare"}</button>
+                <SaveButton p={p} big />
                 <a className="btn s" href="#write-review">Write a review</a>
                 {p.link && <a className="ulink" href={p.link} target="_blank" rel="noreferrer">View on {p.brand} site ↗</a>}
               </div>
@@ -154,7 +159,8 @@ function Reviews({ product, onAdded }) {
   const [list, setList] = useState(null);
   const [reload, setReload] = useState(0);
   useEffect(() => { api.reviews(product.id, sort).then((r) => setList(r.items)).catch(() => setList([])); }, [product.id, sort, reload]);
-  const { count, average, distribution } = product.rating;
+  const { count, average, distribution, comfort, sports_use, sports_use_count, age_effect } = product.rating;
+  const ageTotal = Object.values(age_effect || {}).reduce((a, b) => a + b, 0);
 
   return (
     <section className="band sec" id="reviews">
@@ -174,6 +180,13 @@ function Reviews({ product, onAdded }) {
                   </div>
                 ))}
               </div>
+              <dl className="scores">
+                <div><dt>Comfort</dt><dd><Stars value={comfort} /> {comfort?.toFixed(1)}</dd></div>
+                <div><dt>For sport</dt><dd>{sports_use ? <><Stars value={sports_use} /> {sports_use.toFixed(1)} <span className="mute">({sports_use_count})</span></> : <span className="mute">Not rated</span>}</dd></div>
+                {ageTotal > 0 && (
+                  <div><dt>Looks</dt><dd>{Object.entries(age_effect).map(([k, n]) => `${Math.round((100 * n) / ageTotal)}% ${k === "No change" ? "no change" : k.toLowerCase()}`).join(" · ")}</dd></div>
+                )}
+              </dl>
             </>
           ) : <p className="mute">No reviews yet. Be the first.</p>}
           <ReviewForm productId={product.id} onAdded={() => { setSort("newest"); setReload((x) => x + 1); onAdded(); }} />
@@ -200,7 +213,12 @@ function Reviews({ product, onAdded }) {
                     {r.face_width ? ` · ${r.face_width} face` : ""} · {new Date(r.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
                     {r.is_sample ? <span className="badge">sample</span> : null}
                   </div>
-                  <p>{r.body}</p>
+                  <div className="rtags">
+                    <span>Comfort {r.comfort}/5</span>
+                    {r.sports_use ? <span>Sport {r.sports_use}/5</span> : null}
+                    {r.age_effect ? <span>{r.age_effect === "No change" ? "No change in age" : `Looks ${r.age_effect.toLowerCase()}`}</span> : null}
+                  </div>
+                  {r.body && <p>{r.body}</p>}
                 </article>
               ))}
             </div>
@@ -212,7 +230,7 @@ function Reviews({ product, onAdded }) {
 }
 
 function ReviewForm({ productId, onAdded }) {
-  const empty = { author: "", rating: 0, title: "", body: "", face_width: "" };
+  const empty = { author: "", rating: 0, comfort: 0, sports_use: 0, age_effect: "", title: "", body: "", face_width: "" };
   const [f, setF] = useState(empty);
   const [state, setState] = useState({ busy: false, error: null, done: false });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -220,9 +238,13 @@ function ReviewForm({ productId, onAdded }) {
   const submit = async (e) => {
     e.preventDefault();
     if (!f.rating) return setState({ ...state, error: "Please choose a star rating." });
+    if (!f.comfort) return setState({ ...state, error: "Please rate the comfort." });
     setState({ busy: true, error: null, done: false });
     try {
-      await api.addReview(productId, { ...f, title: f.title || null, face_width: f.face_width || null });
+      await api.addReview(productId, {
+        ...f, title: f.title || null, body: f.body.trim() || null, face_width: f.face_width || null,
+        sports_use: f.sports_use || null, age_effect: f.age_effect || null,
+      });
       setF(empty);
       setState({ busy: false, error: null, done: true });
       onAdded();
@@ -234,15 +256,22 @@ function ReviewForm({ productId, onAdded }) {
   return (
     <form className="rform" id="write-review" onSubmit={submit}>
       <h3>Write a review</h3>
-      <div className="rate" role="radiogroup" aria-label="Your rating">
-        {[1, 2, 3, 4, 5].map((n) => (
-          <button type="button" key={n} role="radio" aria-checked={f.rating === n} aria-label={`${n} star${n > 1 ? "s" : ""}`}
-            className={n <= f.rating ? "on" : ""} onClick={() => setF({ ...f, rating: n })}>★</button>
+      <RateRow label="Overall" value={f.rating} onChange={(n) => setF({ ...f, rating: n })} />
+      <RateRow label="Comfort" value={f.comfort} onChange={(n) => setF({ ...f, comfort: n })} />
+      <RateRow label="For sport" value={f.sports_use} onChange={(n) => setF({ ...f, sports_use: n === f.sports_use ? 0 : n })}
+        hint="optional, leave empty if you have not tried" />
+      <fieldset className="agefx">
+        <legend>Do they make you look…</legend>
+        {["Younger", "No change", "Older"].map((a) => (
+          <label key={a} className="check">
+            <input type="radio" name="age_effect" checked={f.age_effect === a} onChange={() => setF({ ...f, age_effect: a })} />
+            <span>{a === "No change" ? "No different" : a.toLowerCase()}</span>
+          </label>
         ))}
-      </div>
+      </fieldset>
       <label>Your name<input required minLength={2} maxLength={60} value={f.author} onChange={set("author")} /></label>
       <label>Title <span className="mute">(optional)</span><input maxLength={120} value={f.title} onChange={set("title")} /></label>
-      <label>Review<textarea required minLength={10} maxLength={2000} rows={4} value={f.body} onChange={set("body")}
+      <label>Review <span className="mute">(optional)</span><textarea minLength={10} maxLength={2000} rows={4} value={f.body} onChange={set("body")}
         placeholder="How do they fit and feel? Weight, comfort, colour…" /></label>
       <label>Your face width
         <select value={f.face_width} onChange={set("face_width")}>
@@ -254,5 +283,19 @@ function ReviewForm({ productId, onAdded }) {
       {state.error && <p className="error" role="alert">{state.error}</p>}
       {state.done && <p className="ok" role="status">Thanks! Your review is live and searchable.</p>}
     </form>
+  );
+}
+
+function RateRow({ label, value, onChange, hint }) {
+  return (
+    <div className="raterow">
+      <span>{label}{hint && <span className="mute small"> ({hint})</span>}</span>
+      <div className="rate" role="radiogroup" aria-label={`${label} rating`}>
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button type="button" key={n} role="radio" aria-checked={value === n} aria-label={`${label}: ${n} of 5`}
+            className={n <= value ? "on" : ""} onClick={() => onChange(n)}>★</button>
+        ))}
+      </div>
+    </div>
   );
 }

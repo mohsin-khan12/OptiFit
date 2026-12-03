@@ -91,7 +91,8 @@ lens_width REAL, bridge REAL, temple REAL, lens_height REAL, frame_width REAL,
 sizes_available TEXT, frame_type TEXT, material TEXT, material_family TEXT,
 shape TEXT, shape_detail TEXT, gender TEXT, product_type TEXT, is_smart INTEGER,
 blue_block INTEGER, clip_on INTEGER, price REAL, price_max REAL, price_full REAL,
-currency TEXT, made_in TEXT, fit TEXT, fit_source TEXT, notes TEXT, link TEXT,
+currency TEXT, made_in TEXT, fit TEXT, fit_source TEXT,
+weight_class TEXT, weight_source TEXT, nose_pad TEXT, activities TEXT, notes TEXT, link TEXT,
 image_count INTEGER, thumbnail_path TEXT, description TEXT
 """
 
@@ -198,6 +199,64 @@ def derived_fit(frame_width: float | None) -> str | None:
     return "Medium"
 
 
+LIGHT_MATERIALS = {"o matter", "peek", "nylon", "titanium"}
+HEAVY_WORDS = ("buffalo horn", "solid gold")
+NOSE_PADS = [  # (pattern in the notes or name, value), first match wins
+    (r"bridge/nosepad:\s*adjustable", "Adjustable nose pads"),
+    (r"bridge/nosepad:\s*high bridge|\bhigh bridge", "High bridge fit"),
+    (r"bridge/nosepad:\s*low bridge|low bridge fit", "Low bridge fit"),
+    (r"bridge/nosepad:\s*universal|universal fit", "Universal fit"),
+    (r"keyhole bridge", "Keyhole bridge"),
+    (r"saddle bridge", "Saddle bridge"),
+    (r"double bridge", "Double bridge"),
+]
+ACTIVITIES = ("Everyday", "Sport", "Screen work", "Driving", "Smart audio and camera")
+
+
+def weight_class(material: str | None, family: str | None, frame_type: str | None,
+                 notes: str | None) -> tuple[str | None, str | None]:
+    """(Light / Standard / Heavier, where that came from).
+
+    The source has no weights in grams, so this is a class: the brand's own
+    word "lightweight" when it uses one, otherwise an estimate from the
+    material (titanium, PEEK, O Matter, nylon and rimless frames are light;
+    horn and solid gold are heavier).
+    """
+    if re.search(r"lightweight|feather", notes or "", re.I):
+        return "Light", "brand notes"
+    mat = (material or "").lower()
+    if not mat:
+        return None, None
+    if any(w in mat for w in HEAVY_WORDS):
+        return "Heavier", "material"
+    parts = {p.strip() for p in mat.split("/")}
+    if parts <= LIGHT_MATERIALS or (frame_type or "").lower() == "rimless":
+        return "Light", "material"
+    return "Standard", "material"
+
+
+def nose_pad(notes: str | None, name: str | None) -> str | None:
+    """Nose-pad / bridge type as the brand describes it, or None when it does not."""
+    text = f"{notes or ''} {name or ''}"
+    for pattern, value in NOSE_PADS:
+        if re.search(pattern, text, re.I):
+            return value
+    return None
+
+
+def activities(collection: str | None, blue_block: int | None, clip_on: int | None,
+               is_smart: int) -> str:
+    """Suited activities from the brand's facts, as a comma-separated list."""
+    out = ["Sport"] if "sport" in (collection or "").lower() else ["Everyday"]
+    if blue_block:
+        out.append("Screen work")
+    if clip_on:
+        out.append("Driving")
+    if is_smart:
+        out.append("Smart audio and camera")
+    return ", ".join(out)
+
+
 def _fmt(n: float | None) -> str:
     return "" if n is None else (f"{n:g}")
 
@@ -219,8 +278,13 @@ def describe(f: dict) -> str:
         if f["frame_type"]:
             mat += f" with a {f['frame_type'].lower()} design"
         parts.append(mat + ".")
-    if f["material_family"] == "Titanium" or (f["material"] or "").lower() in ("o matter", "peek"):
-        parts.append("The material is known for being lightweight and durable.")
+    if f["weight_class"] == "Light":
+        parts.append("A lightweight frame." if f["weight_source"] == "brand notes"
+                     else "The material is known for being lightweight and durable.")
+    elif f["weight_class"] == "Heavier":
+        parts.append("A heavier, more substantial frame.")
+    if f["nose_pad"]:
+        parts.append(f"Nose pads / bridge: {f['nose_pad'].lower()}.")
     if f["colour"]:
         family = f["colour_family"]
         family = {"Tortoise": "tortoiseshell", "Red / Pink": "red or pink"}.get(family, (family or "").lower())
@@ -246,6 +310,8 @@ def describe(f: dict) -> str:
         parts.append(f"Part of the {f['collection']} collection.")
         if "sport" in f["collection"].lower():
             parts.append("Designed for sport and an active lifestyle.")
+    if f["activities"]:
+        parts.append(f"Suited to: {f['activities'].lower()}.")
     if f["made_in"]:
         parts.append(f"Made in {f['made_in']}.")
     if f["blue_block"]:
@@ -298,6 +364,10 @@ def clean_row(r: dict) -> dict:
         "image_count": int(r.get("image_count") or 0),
         "thumbnail_path": r.get("thumbnail_path"),
     }
+    f["weight_class"], f["weight_source"] = weight_class(
+        material, family, f["frame_type"], notes)
+    f["nose_pad"] = nose_pad(notes, f["name"])
+    f["activities"] = activities(f["collection"], f["blue_block"], f["clip_on"], f["is_smart"])
     f["description"] = describe(f)
     return f
 
@@ -343,7 +413,8 @@ def build_frames(db_path: Path = DEFAULT_DB) -> int:
                 f"INSERT INTO {FRAMES_TABLE} ({', '.join(cols)}) "
                 f"VALUES ({', '.join('?' for _ in cols)})",
                 [tuple(r[c] for c in cols) for r in rows])
-        for col in ("brand", "shape", "material_family", "gender", "price", "model", "colour_family"):
+        for col in ("brand", "shape", "material_family", "gender", "price", "model", "colour_family",
+                "weight_class", "nose_pad", "lens_width", "bridge", "temple"):
             conn.execute(f"CREATE INDEX idx_frames_{col} ON {FRAMES_TABLE}({col})")
     conn.close()
     return len(rows)

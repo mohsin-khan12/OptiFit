@@ -50,11 +50,13 @@ def test_product_detail(client):
 def test_post_review_and_read_back(client):
     before = client.get("/api/products/3").json()["rating"]["count"]
     new = {"author": "Test User", "rating": 5, "title": "Great",
-           "body": "Featherweight and the zebrawood temples are gorgeous.", "face_width": "Narrow"}
+           "body": "Featherweight and the zebrawood temples are gorgeous.", "face_width": "Narrow",
+           "comfort": 5, "sports_use": 2, "age_effect": "Younger"}
     r = client.post("/api/products/3/reviews", json=new)
     assert r.status_code == 201
     created = r.json()
     assert created["is_sample"] is False and created["product_id"] == 3
+    assert (created["comfort"], created["sports_use"], created["age_effect"]) == (5, 2, "Younger")
     reviews = client.get("/api/products/3/reviews").json()["items"]
     assert reviews[0]["id"] == created["id"]
     assert client.get("/api/products/3").json()["rating"]["count"] == before + 1
@@ -64,10 +66,79 @@ def test_post_review_and_read_back(client):
 
 
 def test_post_review_validation(client):
-    bad = {"author": "A", "rating": 9, "body": "short"}
+    bad = {"author": "A", "rating": 9, "body": "short", "comfort": 4}
     assert client.post("/api/products/3/reviews", json=bad).status_code == 422
-    ok = {"author": "Sam", "rating": 4, "body": "Nice frames overall."}
+    ok = {"author": "Sam", "rating": 4, "body": "Nice frames overall.", "comfort": 4}
     assert client.post("/api/products/999/reviews", json=ok).status_code == 404
+    for wrong in ({"comfort": None}, {"comfort": 6}, {"sports_use": 0},
+                  {"age_effect": "Ancient"}, {"body": "too short"}):
+        assert client.post("/api/products/3/reviews", json={**ok, **wrong}).status_code == 422
+
+
+def test_structured_review_without_text(client):
+    """The written part is optional; the ratings alone make a review."""
+    r = client.post("/api/products/7/reviews",
+                    json={"author": "Runner", "rating": 5, "comfort": 5, "sports_use": 5,
+                          "age_effect": "No change", "body": "   "})
+    assert r.status_code == 201 and r.json()["body"] is None
+    summary = client.get("/api/products/7").json()["rating"]
+    assert 1 <= summary["comfort"] <= 5
+    assert summary["sports_use_count"] >= 1 and 1 <= summary["sports_use"] <= 5
+    assert set(summary["age_effect"]) == {"Younger", "No change", "Older"}
+    assert summary["age_effect"]["No change"] >= 1
+
+
+def test_fit_attribute_facets_and_filters(client):
+    f = client.get("/api/facets").json()
+    weights = {w["value"]: w["count"] for w in f["weight_class"]}
+    assert weights == {"Light": 4, "Standard": 3}  # O Matter and titanium are light
+    assert {a["value"]: a["count"] for a in f["activities"]}["Sport"] == 1
+    assert f["measures"]["bridge"] == {"min": 14.0, "max": 23.0}
+    light = client.get("/api/products", params={"weight_class": "Light", "group": False}).json()
+    assert sorted(i["id"] for i in light["items"]) == [1, 2, 6, 7]
+    sport = client.get("/api/products", params={"activities": "Sport"}).json()
+    assert [i["id"] for i in sport["items"]] == [7]
+    both = client.get("/api/products", params={"activities": ["Sport", "Everyday"]}).json()
+    assert both["total"] == 0  # every chosen activity must apply
+    wide_bridge = client.get("/api/products", params={"bridge_min": 20}).json()
+    assert sorted(i["id"] for i in wide_bridge["items"]) == [3, 6]
+    lens = client.get("/api/products", params={"lens_min": 50, "lens_max": 55, "group": False}).json()
+    assert sorted(i["id"] for i in lens["items"]) == [1, 4, 5, 7]
+    found = client.get("/api/search", params={"q": "frames", "activities": "Sport"}).json()
+    assert [i["id"] for i in found["items"]] == [7]
+    found = client.get("/api/search", params={"q": "frames", "bridge_min": 20}).json()
+    assert sorted(i["id"] for i in found["items"]) == [3, 6]
+
+
+def test_lightweight_in_query_filters_weight(client):
+    body = client.get("/api/search", params={"q": "lightweight frames"}).json()
+    assert body["filters"]["weight_class"] == ["Light"]
+    assert {i["weight_class"] for i in body["items"]} == {"Light"}
+
+
+def test_favorites_are_per_visitor_and_capped(client):
+    empty = client.get("/api/favorites")
+    assert empty.json() == {"ids": [], "items": [], "max": 5}
+    assert "optifit_session" in empty.cookies or "optifit_session" in client.cookies
+    for pid in (1, 3, 4, 5, 6):
+        assert client.put(f"/api/favorites/{pid}").status_code == 200
+    assert client.put("/api/favorites/3").status_code == 200  # saving twice is harmless
+    full = client.put("/api/favorites/7")
+    assert full.status_code == 409 and "5" in full.json()["detail"]
+    body = client.get("/api/favorites").json()
+    assert body["ids"] == [1, 3, 4, 5, 6] and body["items"][0]["brand"] == "Oakley"
+    assert client.delete("/api/favorites/4").json()["ids"] == [1, 3, 5, 6]
+    assert client.put("/api/favorites/7").json()["ids"] == [1, 3, 5, 6, 7]
+    assert client.put("/api/favorites/424242").status_code == 404
+    # another visitor (no cookie) starts with an empty list
+    client.cookies.clear()
+    assert client.get("/api/favorites").json()["ids"] == []
+
+
+def test_favorites_ignore_a_forged_cookie(client):
+    client.cookies.set("optifit_session", "'; DROP TABLE favorites; --")
+    r = client.get("/api/favorites")
+    assert r.status_code == 200 and r.json()["ids"] == []
 
 
 def test_compare(client):

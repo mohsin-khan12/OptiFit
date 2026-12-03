@@ -40,6 +40,9 @@ export const api = {
     }),
   compare: (ids) => request(`/api/compare${toQuery({ ids })}`),
   search: (params) => request(`/api/search${toQuery(params)}`),
+  favorites: () => request("/api/favorites"),
+  save: (id) => request(`/api/favorites/${id}`, { method: "PUT" }),
+  unsave: (id) => request(`/api/favorites/${id}`, { method: "DELETE" }),
 };
 
 export const money = (n) =>

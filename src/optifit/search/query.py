@@ -93,15 +93,26 @@ class ParsedQuery:
     blue_block: bool = False
     models: list[str] = field(default_factory=list)
     colour: list[str] = field(default_factory=list)  # a soft preference, not a filter
+    # fit attributes (catalogue filters; "lightweight" in a query sets weight_class)
+    weight_class: list[str] = field(default_factory=list)
+    nose_pad: list[str] = field(default_factory=list)
+    activities: list[str] = field(default_factory=list)  # a frame must suit all of them
+    lens_min: float | None = None
+    lens_max: float | None = None
+    bridge_min: float | None = None
+    bridge_max: float | None = None
+    temple_min: float | None = None
+    temple_max: float | None = None
 
     def filters(self) -> dict:
         """The recognised filters, for showing back to the user."""
-        out = {k: getattr(self, k) for k in ("brand", "shape", "material_family", "gender", "fit")
+        out = {k: getattr(self, k) for k in ("brand", "shape", "material_family", "gender", "fit",
+                                             "weight_class", "nose_pad", "activities")
                if getattr(self, k)}
-        if self.price_min is not None:
-            out["price_min"] = self.price_min
-        if self.price_max is not None:
-            out["price_max"] = self.price_max
+        for k in ("price_min", "price_max", "lens_min", "lens_max", "bridge_min", "bridge_max",
+                  "temple_min", "temple_max"):
+            if getattr(self, k) is not None:
+                out[k] = getattr(self, k)
         if self.smart:
             out["smart"] = True
         if self.blue_block:
@@ -150,6 +161,8 @@ def parse_query(query: str) -> ParsedQuery:
     if re.search(r"\bround\s+(face|head)\b", low) and not re.search(r"\bround\s+(frames?|glasses|lens)", low):
         p.shape = [s for s in p.shape if s != "Round"]
     p.gender = _found(GENDERS, low)
+    if re.search(r"\b(light\s*weight|lightweight|featherweight|ultra[\s-]?light|weightless)\b", low):
+        p.weight_class = ["Light"]
     p.colour = _found(COLOURS, low)
     p.smart = bool(re.search(r"\bsmart\b|\bai glasses\b|\bmeta\b|\bcamera\b", low))
     p.blue_block = bool(re.search(r"\bblue[\s-]?(light|block\w*)\b", low))

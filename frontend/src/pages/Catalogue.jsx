@@ -10,7 +10,17 @@ const GROUPS = [
   ["gender", "For"],
   ["fit", "Fit"],
   ["colour_family", "Colour"],
+  ["weight_class", "Weight"],
+  ["activities", "Suited to"],
+  ["nose_pad", "Nose pads"],
 ];
+// measurement range filters: [query prefix, label]
+const MEASURES = [
+  ["lens", "Lens width"],
+  ["bridge", "Bridge"],
+  ["temple", "Temple length"],
+];
+const RANGE_KEYS = ["price_min", "price_max", ...MEASURES.flatMap(([k]) => [`${k}_min`, `${k}_max`])];
 const SORTS = [
   ["featured", "Most reviewed"],
   ["rating", "Highest rated"],
@@ -31,14 +41,15 @@ export default function Catalogue() {
   const filters = useMemo(() => {
     const f = {};
     GROUPS.forEach(([k]) => (f[k] = params.getAll(k)));
-    f.price_min = params.get("price_min") || "";
-    f.price_max = params.get("price_max") || "";
+    RANGE_KEYS.forEach((k) => (f[k] = params.get(k) || ""));
     f.sort = params.get("sort") || "featured";
     return f;
   }, [params]);
 
   useEffect(() => { api.facets().then(setFacets).catch((e) => setError(e.message)); }, []);
-  useEffect(() => setPage(1), [params]);
+  useEffect(() => {
+    setPage(1);
+  }, [params]);
   useEffect(() => {
     let live = true;
     api.products({ ...filters, page, page_size: PAGE })
@@ -60,7 +71,16 @@ export default function Catalogue() {
     });
   const setOne = (key, value) => update((n) => (value ? n.set(key, value) : n.delete(key)));
   const active = GROUPS.flatMap(([k]) => filters[k].map((v) => [k, v]));
-  const anyFilter = active.length || filters.price_min || filters.price_max;
+  const ranges = RANGE_KEYS.filter((k) => filters[k]);
+  const rangeLabel = (k) => {
+    const cut = k.lastIndexOf("_");
+    const [prefix, end] = [k.slice(0, cut), k.slice(cut + 1)];
+    const v = filters[k];
+    if (prefix === "price") return end === "min" ? `From $${v}` : `Up to $${v}`;
+    const name = MEASURES.find(([m]) => m === prefix)[1];
+    return `${name} ${end === "min" ? "≥" : "≤"} ${v} mm`;
+  };
+  const anyFilter = active.length || ranges.length;
 
   return (
     <section className="band">
@@ -83,14 +103,15 @@ export default function Catalogue() {
             {active.map(([k, v]) => (
               <button key={k + v} className="chip on" onClick={() => toggle(k, v)} aria-label={`Remove ${v}`}>{v} ×</button>
             ))}
-            {filters.price_min && <button className="chip on" onClick={() => setOne("price_min", "")}>From ${filters.price_min} ×</button>}
-            {filters.price_max && <button className="chip on" onClick={() => setOne("price_max", "")}>Up to ${filters.price_max} ×</button>}
+            {ranges.map((k) => (
+              <button key={k} className="chip on" onClick={() => setOne(k, "")}>{rangeLabel(k)} ×</button>
+            ))}
             <button className="linkish" onClick={() => setParams(filters.sort !== "featured" ? { sort: filters.sort } : {})}>Clear all</button>
           </div>
         ) : null}
         <div className="catalogue">
           <aside className={`facets ${open ? "open" : ""}`} aria-label="Filters">
-            {facets && GROUPS.map(([key, label]) => (
+            {facets && GROUPS.filter(([key]) => facets[key]?.length).map(([key, label]) => (
               <fieldset key={key}>
                 <legend>{label}</legend>
                 {facets[key].map(({ value, count }) => (
@@ -103,19 +124,12 @@ export default function Catalogue() {
               </fieldset>
             ))}
             {facets && (
-              <fieldset>
-                <legend>Price (USD)</legend>
-                <div className="pricebox">
-                  <input type="number" min="0" inputMode="numeric" placeholder={`${Math.floor(facets.price.min)}`} aria-label="Minimum price"
-                    defaultValue={filters.price_min} onBlur={(e) => setOne("price_min", e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && setOne("price_min", e.currentTarget.value)} />
-                  <span className="mute">to</span>
-                  <input type="number" min="0" inputMode="numeric" placeholder={`${Math.ceil(facets.price.max)}`} aria-label="Maximum price"
-                    defaultValue={filters.price_max} onBlur={(e) => setOne("price_max", e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && setOne("price_max", e.currentTarget.value)} />
-                </div>
-              </fieldset>
+              <Range label="Price (USD)" name="price" lo={facets.price.min} hi={facets.price.max} filters={filters} setOne={setOne} />
             )}
+            {facets?.measures && MEASURES.map(([key, label]) => (
+              <Range key={key} label={`${label} (mm)`} name={key} lo={facets.measures[key].min} hi={facets.measures[key].max}
+                filters={filters} setOne={setOne} />
+            ))}
           </aside>
           <div>
             {error ? <ErrorNote error={error} /> : !data ? <Loading /> : data.items.length === 0 ? (
@@ -135,5 +149,25 @@ export default function Catalogue() {
         </div>
       </div>
     </section>
+  );
+}
+
+function Range({ label, name, lo, hi, filters, setOne }) {
+  const box = (end, placeholder) => (
+    <input key={`${name}_${end}:${filters[`${name}_${end}`]}`} type="number" min="0" inputMode="numeric"
+      placeholder={placeholder === null || placeholder === undefined ? "" : `${placeholder}`}
+      aria-label={`${end === "min" ? "Minimum" : "Maximum"} ${label}`}
+      defaultValue={filters[`${name}_${end}`]} onBlur={(e) => setOne(`${name}_${end}`, e.target.value)}
+      onKeyDown={(e) => e.key === "Enter" && setOne(`${name}_${end}`, e.currentTarget.value)} />
+  );
+  return (
+    <fieldset>
+      <legend>{label}</legend>
+      <div className="pricebox">
+        {box("min", lo === null ? null : Math.floor(lo))}
+        <span className="mute">to</span>
+        {box("max", hi === null ? null : Math.ceil(hi))}
+      </div>
+    </fieldset>
   );
 }

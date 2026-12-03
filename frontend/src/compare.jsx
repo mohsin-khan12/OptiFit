@@ -13,7 +13,9 @@ export function CompareProvider({ children }) {
       return [];
     }
   });
-  useEffect(() => localStorage.setItem(KEY, JSON.stringify(items)), [items]);
+  useEffect(() => {
+    localStorage.setItem(KEY, JSON.stringify(items));
+  }, [items]);
 
   const has = (id) => items.some((i) => i.id === id);
   const toggle = (p) =>

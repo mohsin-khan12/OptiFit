@@ -93,3 +93,29 @@ def test_videos_named_jpg_are_detected(tmp_path):
     video.write_bytes(b"\x00\x00\x00 ftypmp42" + b"\x00" * 20)
     picture.write_bytes(b"\xff\xd8\xff\xe0" + b"\x00" * 20)
     assert is_video(video) and not is_video(picture)
+
+
+def test_fit_attributes():
+    from optifit.data.clean import activities, nose_pad, weight_class
+
+    assert weight_class("O Matter", "Plastic", "Full Rim", "") == ("Light", "material")
+    assert weight_class("Acetate", "Acetate", "Full Rim", "Lightweight design") == ("Light", "brand notes")
+    assert weight_class("Acetate", "Acetate", "Full Rim", "") == ("Standard", "material")
+    assert weight_class(None, None, None, "") == (None, None)
+    assert nose_pad("Bridge/Nosepad: Adjustable nose pads", "") == "Adjustable nose pads"
+    assert nose_pad("Fit: Regular", "Keyhole bridge frame") == "Keyhole bridge"
+    assert nose_pad("", "Holbrook") is None
+    assert activities("Prescription Sports Glasses", 0, 0, 0) == "Sport"
+    assert activities("", 1, 1, 0) == "Everyday, Screen work, Driving"
+
+
+def test_fit_columns_are_typed(db):
+    conn = sqlite3.connect(db)
+    rows = dict(conn.execute("SELECT id, weight_class FROM frames").fetchall())
+    acts = dict(conn.execute("SELECT id, activities FROM frames").fetchall())
+    types = conn.execute("SELECT DISTINCT typeof(lens_width), typeof(bridge), typeof(temple) "
+                         "FROM frames").fetchall()
+    conn.close()
+    assert rows[1] == "Light" and rows[3] == "Standard" and rows[6] == "Light"
+    assert acts[7] == "Sport" and acts[1] == "Everyday"
+    assert types == [("real", "real", "real")]

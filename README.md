@@ -10,7 +10,7 @@ Requires [uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org/) 20+
 
 ```bash
 uv sync                                   # Python packages (FastAPI, sentence-transformers ...)
-uv run optifit-prepare                    # frames table, sample reviews, search index (~1.5 min)
+uv run optifit-prepare                    # frames table, sample reviews, search vectors (~4 min)
 cd frontend && npm install && npm run build && cd ..   # React pages -> frontend/dist
 uv run optifit                            # open http://127.0.0.1:8000
 ```
@@ -21,10 +21,11 @@ uv run optifit                            # open http://127.0.0.1:8000
 
 ### What the website does
 
-* **Natural-language search** (home page and `/search`): e.g. "lightweight round titanium frames for women under $400". The query is parsed into filters (brand, shape, material, gender, fit, price, smart glasses, blue-light lenses), and the frames that pass are ranked by a hybrid score: `0.55 x cosine(query, product paragraph) + 0.25 x best cosine(query, one of its reviews) + 0.20 x keyword score (SQLite FTS5 BM25) + 1.0 for an exact model number (e.g. OX8156) + 0.12 for a named colour`. Embeddings are all-MiniLM-L6-v2, stored in a NumPy file. If the filters leave nothing, fit, then material, then shape are relaxed and the page says so. Each result says why it matched.
-* **Catalogue** (`/frames`): filters for brand, shape, material, gender, fit, colour and price; sorting; colours of one model shown once.
+* **Natural-language search** (home page and `/search`): e.g. "lightweight round titanium frames for women under $400". The query is parsed into filters (brand, shape, material, gender, fit, weight ("lightweight"), price, smart glasses, blue-light lenses), and the frames that pass are ranked by a hybrid score: `0.55 x cosine(query, product paragraph) + 0.25 x best cosine(query, one of its reviews) + 0.20 x keyword score (SQLite FTS5 BM25) + 1.0 for an exact model number (e.g. OX8156) + 0.12 for a named colour`. Embeddings are all-MiniLM-L6-v2, stored in the **sqlite-vec** vector store inside `data/optifit.db` (see step 6). If the filters leave nothing, fit, then weight, then material, then shape are relaxed and the page says so. Each result says why it matched.
+* **Catalogue** (`/frames`): filters for brand, shape, material, gender, fit, colour, weight, suited activities, nose pads, price, and lens width / bridge / temple ranges in mm; sorting; colours of one model shown once.
 * **Product page** (`/frames/<id>`): image gallery with every view and colourway, measurements, details, other colours, rating summary and reviews.
-* **Reviews**: anyone can post a review; it is stored in `reviews` and is searchable at once.
+* **Reviews**: structured feedback (overall stars, comfort 1–5, sports use 1–5 or left empty, and whether the frames make you look younger, no different or older), with the written text optional. The product page shows the averages; reviews are stored in `reviews` and are searchable at once (the ratings are added to the search text in words).
+* **Saved frames** (`/saved`): press the heart on any frame to keep up to 5. No login: the browser gets an anonymous random id in the `optifit_session` cookie and nothing else about the visitor is stored.
 * **Compare** (`/compare`): pick two frames with *Compare* and see them side by side, differences in bold.
 
 ## Data preparation
@@ -62,11 +63,15 @@ uv run optifit                            # open http://127.0.0.1:8000
    * `material` cleaned and `material_family` (Acetate, Plastic, Metal, Titanium, Mixed); `colour_family` (Black, Tortoise, Gold …) from the colour name;
    * `gender` in Men / Women / Unisex / Youth; yes/no columns as 1/0/NULL;
    * `fit` (Narrow / Medium / Wide): the brand's stated fit (Petite → Narrow, Regular/Standard → Medium, Generous → Wide), otherwise from the frame width (≤ 122 mm narrow, ≥ 128 mm wide); `fit_source` says which;
+   * fit attributes: `weight_class` (Light / Standard / Heavier) with `weight_source` (the source has no weights in grams, so this is the brand's "lightweight" note or an estimate from the material: titanium, O Matter, PEEK, nylon and rimless are light, horn and solid gold heavier); `nose_pad` (Adjustable nose pads, High / Low bridge fit, Universal fit, Keyhole, Saddle, Double bridge) when the brand states it; `activities` (Everyday or Sport, plus Screen work, Driving, Smart audio and camera) from the collection, blue-light lenses, clip-ons and smart frames;
    * `description`: one generated paragraph built only from these fields, embedded for search.
 
-5. **Reviews** — `uv run optifit-seed-reviews` creates `reviews` and fills it with 3,600 **sample** reviews (`is_sample = 1`, shown with a "sample" badge), written deterministically from each frame's facts (weight from material, fit, colour, shape, price, sport collection …) so the semantic search has review text. Re-running replaces the sample reviews and keeps reviews posted on the website.
+5. **Reviews** — `uv run optifit-seed-reviews` creates `reviews` and fills it with 3,600 **sample** reviews (`is_sample = 1`, shown with a "sample" badge), written deterministically from each frame's facts (weight, fit, colour, shape, price, sport collection …) so the semantic search has review text. Each has `comfort` (follows the rating, weight and fit), `sports_use` (always for sport frames, sometimes for others) and `age_effect`; about one in eight has no text. An older `reviews` table is upgraded in place (comfort = its rating). Re-running replaces the sample reviews and keeps reviews posted on the website.
 
-6. **Search index** — built on first start, or by `optifit-prepare`: product and review embeddings in `data/processed/search_index.npz` and the FTS5 table `frames_fts`. It is rebuilt automatically when the products or the encoder change.
+6. **Search index** — built on first start, or by `optifit-prepare`, all inside `data/optifit.db`:
+
+   * `vec_products` and `vec_reviews`: [sqlite-vec](https://github.com/asg017/sqlite-vec) `vec0` virtual tables of 384-d MiniLM vectors with cosine distance (rowid = frame id / review id). Queries are k-nearest-neighbour `MATCH` searches inside SQLite. `vec_meta` stores the encoder and a fingerprint of the product paragraphs: when either changes the vectors are rebuilt; reviews missing a vector are embedded at start-up, and a posted review is embedded at once.
+   * `frames_fts`: the FTS5 keyword table (porter stemming) for model numbers and exact words.
 
 `uv run optifit-prepare` runs steps 4–6 in one go. Set `OPTIFIT_ENCODER=hashing` to use a small offline bag-of-words encoder instead of MiniLM (the tests do this).
 
@@ -75,13 +80,16 @@ uv run optifit                            # open http://127.0.0.1:8000
 | Method | Path | What it returns |
 |---|---|---|
 | GET | `/api/health` | status, frame and review counts, encoder |
-| GET | `/api/facets` | filter values with counts, price range |
-| GET | `/api/products` | catalogue; `brand`, `shape`, `material_family`, `gender`, `fit`, `colour_family` (repeatable), `price_min`, `price_max`, `sort` (featured, rating, price_asc, price_desc, name), `group`, `page`, `page_size` |
-| GET | `/api/products/{id}` | one frame with images, other colours and rating summary |
+| GET | `/api/facets` | filter values with counts (incl. `weight_class`, `nose_pad`, `activities`), price range, `measures` (lens, bridge, temple ranges) |
+| GET | `/api/products` | catalogue; `brand`, `shape`, `material_family`, `gender`, `fit`, `colour_family`, `weight_class`, `nose_pad`, `activities` (repeatable; a frame must suit every activity), `price_min`, `price_max`, `lens_min`/`lens_max`, `bridge_min`/`bridge_max`, `temple_min`/`temple_max` (mm), `sort` (featured, rating, price_asc, price_desc, name), `group`, `page`, `page_size` |
+| GET | `/api/products/{id}` | one frame with images, other colours and rating summary (average, distribution, comfort, sports use, age-effect counts) |
 | GET | `/api/products/{id}/reviews` | its reviews (`sort` = newest, highest, lowest) |
-| POST | `/api/products/{id}/reviews` | add a review: `author`, `rating` 1–5, `body`, optional `title`, `face_width` |
+| POST | `/api/products/{id}/reviews` | add a review: `author`, `rating` 1–5, `comfort` 1–5; optional `sports_use` 1–5, `age_effect` (Younger, No change, Older), `body` (10+ characters), `title`, `face_width` |
 | GET | `/api/compare?ids=1&ids=2` | 2–4 frames side by side |
 | GET | `/api/search?q=…` | hybrid search; also accepts the catalogue filters and `limit` |
+| GET | `/api/favorites` | this visitor's saved frames (`ids`, `items`, `max` = 5) |
+| PUT | `/api/favorites/{id}` | save a frame; 409 when 5 are already saved, 404 for an unknown frame |
+| DELETE | `/api/favorites/{id}` | remove a saved frame |
 
 Images are served at `/images/<Brand>/<file>`; resized WebP copies at `/thumbs/<160|480|960>/<Brand>/<file>` are made on first request and cached in `data/processed/thumbs/`.
 
@@ -91,7 +99,7 @@ Images are served at `/images/<Brand>/<file>`; resized WebP copies at `/thumbs/<
 uv run pytest
 ```
 
-Covers loading, image linking, cleaning, review seeding, query parsing, the search engine and every API endpoint (on a small test database with the offline encoder, so no model download is needed).
+Covers loading, image linking, cleaning and fit attributes, structured review seeding and the table upgrade, query parsing, the sqlite-vec vector store, the search engine and every API endpoint including favourites (on a small test database with the offline encoder, so no model download is needed).
 
 ## Project layout
 

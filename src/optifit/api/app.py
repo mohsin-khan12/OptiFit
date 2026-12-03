@@ -10,6 +10,12 @@ Endpoints (all JSON, under ``/api``):
 * ``POST /api/products/{id}/reviews``       add a review (made searchable at once)
 * ``GET  /api/compare?ids=1&ids=2``         two (or more) frames side by side
 * ``GET  /api/search?q=...``                natural-language hybrid search
+* ``GET  /api/favorites``                   this visitor's saved frames (up to 5)
+* ``PUT  /api/favorites/{id}``              save a frame (409 when 5 are saved)
+* ``DELETE /api/favorites/{id}``            remove a saved frame
+
+Favourites need no login: the visitor gets an anonymous random id in the
+``optifit_session`` cookie, and nothing else about them is stored.
 
 Images are served from ``/images/<Brand>/<file>`` and resized copies from
 ``/thumbs/<width>/<Brand>/<file>`` (cached as WebP under data/processed). The
@@ -18,22 +24,24 @@ built React app (``frontend/dist``) is served at ``/``.
 
 from __future__ import annotations
 
+import re
 import sqlite3
-from datetime import date
+import uuid
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Annotated, Literal
 from urllib.parse import quote
 
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from optifit.data.clean import is_video
 from optifit.data.link_images import DEFAULT_IMAGES_DIR
 from optifit.data.load_raw import DEFAULT_DB, PROJECT_ROOT
-from optifit.data.reviews import REVIEWS_TABLE, create_table
-from optifit.search.engine import DEFAULT_INDEX, SearchEngine
+from optifit.data.reviews import AGE_EFFECTS, REVIEWS_TABLE, create_table
+from optifit.search.engine import SearchEngine
 
 DEFAULT_STATIC = PROJECT_ROOT / "frontend" / "dist"
 DEFAULT_THUMBS = PROJECT_ROOT / "data" / "processed" / "thumbs"
@@ -41,7 +49,7 @@ THUMB_WIDTHS = {160, 480, 960}
 
 CARD_COLUMNS = """f.id, f.brand, f.model, f.name, f.colour, f.colour_family, f.shape, f.material,
 f.material_family, f.gender, f.fit, f.price, f.price_max, f.price_full, f.lens_width, f.bridge,
-f.temple, f.thumbnail_path, f.is_smart"""
+f.temple, f.weight_class, f.activities, f.thumbnail_path, f.is_smart"""
 RATING_JOIN = f"""LEFT JOIN (SELECT product_id, AVG(rating) AS rating, COUNT(*) AS review_count
                 FROM {REVIEWS_TABLE} GROUP BY product_id) r ON r.product_id = f.id"""
 SORTS = {
@@ -51,20 +59,68 @@ SORTS = {
     "rating": "COALESCE(r.rating, 0) DESC, COALESCE(r.review_count, 0) DESC, f.id",
     "name": "f.name COLLATE NOCASE, f.id",
 }
-FILTER_COLUMNS = ("brand", "shape", "material_family", "gender", "fit", "colour_family")
+FILTER_COLUMNS = ("brand", "shape", "material_family", "gender", "fit", "colour_family",
+                  "weight_class", "nose_pad")
+MEASURES = {"lens": "lens_width", "bridge": "bridge", "temple": "temple"}  # filter prefix -> column
+MAX_FAVORITES = 5
+SESSION_COOKIE = "optifit_session"
+FAVORITES_SCHEMA = """
+CREATE TABLE IF NOT EXISTS favorites (
+    session_id TEXT NOT NULL,
+    product_id INTEGER NOT NULL REFERENCES frames(id),
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (session_id, product_id)
+);
+"""
+
+
+def fit_filters(
+    weight_class: Annotated[list[str] | None, Query()] = None,
+    nose_pad: Annotated[list[str] | None, Query()] = None,
+    activities: Annotated[list[str] | None, Query()] = None,
+    lens_min: float | None = None, lens_max: float | None = None,
+    bridge_min: float | None = None, bridge_max: float | None = None,
+    temple_min: float | None = None, temple_max: float | None = None,
+) -> dict:
+    """The fit-attribute filters shared by the catalogue and search."""
+    return {"weight_class": weight_class, "nose_pad": nose_pad, "activities": activities,
+            "lens_min": lens_min, "lens_max": lens_max, "bridge_min": bridge_min,
+            "bridge_max": bridge_max, "temple_min": temple_min, "temple_max": temple_max}
+
+
+def session_id(request: Request, response: Response) -> str:
+    """The visitor's anonymous id from the cookie; a new one is issued if missing."""
+    sid = request.cookies.get(SESSION_COOKIE, "")
+    if not re.fullmatch(r"[0-9a-f]{32}", sid):
+        sid = uuid.uuid4().hex
+    response.set_cookie(SESSION_COOKIE, sid, max_age=180 * 24 * 3600, httponly=True,
+                        samesite="lax")
+    return sid
 
 
 class ReviewIn(BaseModel):
     author: str = Field(min_length=2, max_length=60)
     rating: int = Field(ge=1, le=5)
     title: str | None = Field(default=None, max_length=120)
-    body: str = Field(min_length=10, max_length=2000)
+    body: str | None = Field(default=None, max_length=2000)  # the written review is optional
+    comfort: int = Field(ge=1, le=5)
+    sports_use: int | None = Field(default=None, ge=1, le=5)  # empty: not used for sport
+    age_effect: Literal[AGE_EFFECTS] | None = None
     face_width: Literal["Narrow", "Medium", "Wide"] | None = None
 
     @field_validator("author", "body", "title")
     @classmethod
     def strip(cls, v):
-        return v.strip() if isinstance(v, str) else v
+        v = v.strip() if isinstance(v, str) else v
+        return v or None
+
+    @model_validator(mode="after")
+    def body_long_enough(self):
+        if self.body is not None and len(self.body) < 10:
+            raise ValueError("body must be at least 10 characters, or left empty")
+        if self.author is None:
+            raise ValueError("author is required")
+        return self
 
 
 def image_url(path: str | None, width: int | None = None) -> str | None:
@@ -88,7 +144,7 @@ def card(row: dict) -> dict:
 
 
 def create_app(db_path: Path = DEFAULT_DB, images_dir: Path = DEFAULT_IMAGES_DIR,
-               encoder=None, index_path: Path = DEFAULT_INDEX,
+               encoder=None,
                static_dir: Path = DEFAULT_STATIC, thumbs_dir: Path = DEFAULT_THUMBS) -> FastAPI:
     db_path, images_dir, thumbs_dir = Path(db_path), Path(images_dir), Path(thumbs_dir)
     if encoder is None:
@@ -99,9 +155,10 @@ def create_app(db_path: Path = DEFAULT_DB, images_dir: Path = DEFAULT_IMAGES_DIR
         if not conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'frames'").fetchone():
             raise RuntimeError("No 'frames' table: run `uv run optifit-prepare` first.")
         create_table(conn)
+        conn.executescript(FAVORITES_SCHEMA)
     conn.close()
 
-    engine = SearchEngine(db_path, encoder, index_path)
+    engine = SearchEngine(db_path, encoder)
     app = FastAPI(title="OptiFit API", version="1.0",
                   description="Discover, compare and match optical frames.")
     app.state.engine = engine
@@ -143,8 +200,18 @@ def create_app(db_path: Path = DEFAULT_DB, images_dir: Path = DEFAULT_IMAGES_DIR
                 out[col] = [{"value": v, "count": n} for v, n in conn.execute(
                     f"SELECT {col}, COUNT(*) FROM frames WHERE {col} IS NOT NULL "
                     f"GROUP BY {col} ORDER BY COUNT(*) DESC")]
+            counts: dict[str, int] = {}
+            for (acts,) in conn.execute("SELECT activities FROM frames WHERE activities IS NOT NULL"):
+                for a in acts.split(", "):
+                    counts[a] = counts.get(a, 0) + 1
+            out["activities"] = [{"value": v, "count": n}
+                                 for v, n in sorted(counts.items(), key=lambda kv: -kv[1])]
             lo, hi = conn.execute("SELECT MIN(price), MAX(price) FROM frames").fetchone()
             out["price"] = {"min": lo, "max": hi}
+            out["measures"] = {}
+            for key, col in MEASURES.items():
+                lo, hi = conn.execute(f"SELECT MIN({col}), MAX({col}) FROM frames").fetchone()
+                out["measures"][key] = {"min": lo, "max": hi}
             out["total"] = conn.execute("SELECT COUNT(*) FROM frames").fetchone()[0]
         finally:
             conn.close()
@@ -161,6 +228,7 @@ def create_app(db_path: Path = DEFAULT_DB, images_dir: Path = DEFAULT_IMAGES_DIR
         colour_family: Annotated[list[str] | None, Query()] = None,
         price_min: float | None = None,
         price_max: float | None = None,
+        fitf: Annotated[dict, Depends(fit_filters)] = None,
         sort: Literal["featured", "price_asc", "price_desc", "rating", "name"] = "featured",
         group: bool = True,
         page: Annotated[int, Query(ge=1)] = 1,
@@ -168,7 +236,8 @@ def create_app(db_path: Path = DEFAULT_DB, images_dir: Path = DEFAULT_IMAGES_DIR
     ):
         where, args = [], []
         chosen = {"brand": brand, "shape": shape, "material_family": material_family,
-                  "gender": gender, "fit": fit, "colour_family": colour_family}
+                  "gender": gender, "fit": fit, "colour_family": colour_family,
+                  "weight_class": fitf["weight_class"], "nose_pad": fitf["nose_pad"]}
         for col, values in chosen.items():
             if values:
                 values = list(values)
@@ -182,6 +251,16 @@ def create_app(db_path: Path = DEFAULT_DB, images_dir: Path = DEFAULT_IMAGES_DIR
         if price_max is not None:
             where.append("f.price <= ?")
             args.append(price_max)
+        for activity in fitf["activities"] or []:  # a frame must suit every chosen activity
+            where.append("(', ' || f.activities || ', ') LIKE ?")
+            args.append(f"%, {activity}, %")
+        for key, col in MEASURES.items():
+            if fitf[f"{key}_min"] is not None:
+                where.append(f"f.{col} >= ?")
+                args.append(fitf[f"{key}_min"])
+            if fitf[f"{key}_max"] is not None:
+                where.append(f"f.{col} <= ?")
+                args.append(fitf[f"{key}_max"])
         where_sql = "WHERE " + " AND ".join(where) if where else ""
         order = SORTS[sort]
         group_by = "f.brand, COALESCE(f.model, 'id' || f.id)" if group else "f.id"
@@ -233,6 +312,12 @@ SELECT * FROM base WHERE pos = 1"""
             dist = dict(conn.execute(
                 f"SELECT rating, COUNT(*) FROM {REVIEWS_TABLE} WHERE product_id = ? GROUP BY rating",
                 (product_id,)).fetchall())
+            comfort, sport, sport_n = conn.execute(
+                f"SELECT AVG(comfort), AVG(sports_use), COUNT(sports_use) FROM {REVIEWS_TABLE} "
+                f"WHERE product_id = ?", (product_id,)).fetchone()
+            ages = dict(conn.execute(
+                f"SELECT age_effect, COUNT(*) FROM {REVIEWS_TABLE} WHERE product_id = ? "
+                f"AND age_effect IS NOT NULL GROUP BY age_effect", (product_id,)).fetchall())
         finally:
             conn.close()
         f["thumbnail"] = image_url(f.pop("thumbnail_path"), 480)
@@ -252,7 +337,11 @@ SELECT * FROM base WHERE pos = 1"""
         count = sum(dist.values())
         f["rating"] = {"average": round(sum(k * v for k, v in dist.items()) / count, 2) if count else None,
                        "count": count,
-                       "distribution": {str(k): dist.get(k, 0) for k in range(5, 0, -1)}}
+                       "distribution": {str(k): dist.get(k, 0) for k in range(5, 0, -1)},
+                       "comfort": round(comfort, 2) if comfort is not None else None,
+                       "sports_use": round(sport, 2) if sport is not None else None,
+                       "sports_use_count": sport_n,
+                       "age_effect": {a: ages.get(a, 0) for a in AGE_EFFECTS}}
         return f
 
     @app.get("/api/products/{product_id}/reviews")
@@ -281,16 +370,18 @@ SELECT * FROM base WHERE pos = 1"""
             if not conn.execute("SELECT 1 FROM frames WHERE id = ?", (product_id,)).fetchone():
                 raise HTTPException(404, f"No frame with id {product_id}")
             cur = conn.execute(
-                f"INSERT INTO {REVIEWS_TABLE} (product_id, author, rating, title, body, face_width, "
-                f"created_at, is_sample) VALUES (?, ?, ?, ?, ?, ?, ?, 0)",
-                (product_id, review.author, review.rating, review.title or None, review.body,
-                 review.face_width, date.today().isoformat()))
+                f"INSERT INTO {REVIEWS_TABLE} (product_id, author, rating, title, body, comfort, "
+                f"sports_use, age_effect, face_width, created_at, is_sample) "
+                f"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
+                (product_id, review.author, review.rating, review.title, review.body,
+                 review.comfort, review.sports_use, review.age_effect, review.face_width,
+                 date.today().isoformat()))
             conn.commit()
             row = dict(conn.execute(f"SELECT * FROM {REVIEWS_TABLE} WHERE id = ?",
                                     (cur.lastrowid,)).fetchone())
         finally:
             conn.close()
-        engine.add_review(row["id"], product_id, row["title"], row["body"])
+        engine.add_review(row)
         row["is_sample"] = False
         return row
 
@@ -312,11 +403,13 @@ SELECT * FROM base WHERE pos = 1"""
         fit: Annotated[list[str] | None, Query()] = None,
         price_min: float | None = None,
         price_max: float | None = None,
+        fitf: Annotated[dict, Depends(fit_filters)] = None,
         limit: Annotated[int, Query(ge=1, le=100)] = 24,
         group: bool = True,
     ):
         filters = {"brand": brand, "shape": shape, "material_family": material_family,
-                   "gender": gender, "fit": fit, "price_min": price_min, "price_max": price_max}
+                   "gender": gender, "fit": fit, "price_min": price_min, "price_max": price_max,
+                   **fitf}
         result = engine.search(q, filters, limit=limit, group=group)
         cards = fetch_cards([h.id for h in result.hits])
         items = []
@@ -326,6 +419,54 @@ SELECT * FROM base WHERE pos = 1"""
             items.append(c)
         return {"query": q, "filters": result.parsed.filters(), "relaxed": result.relaxed,
                 "total": result.total, "items": items}
+
+    # ------------------------------------------------------------- favorites
+    def saved(sid: str) -> dict:
+        conn = db()
+        try:
+            ids = [r[0] for r in conn.execute(
+                "SELECT product_id FROM favorites WHERE session_id = ? ORDER BY created_at, rowid",
+                (sid,))]
+        finally:
+            conn.close()
+        cards = fetch_cards(ids)
+        return {"ids": ids, "items": [cards[i] for i in ids if i in cards],
+                "max": MAX_FAVORITES}
+
+    @app.get("/api/favorites")
+    def favorites(sid: Annotated[str, Depends(session_id)]):
+        return saved(sid)
+
+    @app.put("/api/favorites/{product_id}")
+    def add_favorite(product_id: int, sid: Annotated[str, Depends(session_id)]):
+        conn = db()
+        try:
+            if not conn.execute("SELECT 1 FROM frames WHERE id = ?", (product_id,)).fetchone():
+                raise HTTPException(404, f"No frame with id {product_id}")
+            have = {r[0] for r in conn.execute(
+                "SELECT product_id FROM favorites WHERE session_id = ?", (sid,))}
+            if product_id not in have:
+                if len(have) >= MAX_FAVORITES:
+                    raise HTTPException(409, f"You can save up to {MAX_FAVORITES} frames. "
+                                             "Remove one first.")
+                conn.execute("INSERT INTO favorites (session_id, product_id, created_at) "
+                             "VALUES (?, ?, ?)",
+                             (sid, product_id, datetime.now(timezone.utc).isoformat()))
+                conn.commit()
+        finally:
+            conn.close()
+        return saved(sid)
+
+    @app.delete("/api/favorites/{product_id}")
+    def remove_favorite(product_id: int, sid: Annotated[str, Depends(session_id)]):
+        conn = db()
+        try:
+            conn.execute("DELETE FROM favorites WHERE session_id = ? AND product_id = ?",
+                         (sid, product_id))
+            conn.commit()
+        finally:
+            conn.close()
+        return saved(sid)
 
     # ----------------------------------------------------------------- files
     @app.get("/thumbs/{width}/{path:path}")
@@ -373,6 +514,8 @@ SELECT * FROM base WHERE pos = 1"""
             candidate = (static_dir / full_path).resolve()
             if full_path and candidate.is_file() and candidate.is_relative_to(static_dir.resolve()):
                 return FileResponse(candidate)
-            return FileResponse(static_dir / "index.html")
+            # Always revalidate the page, so a rebuilt frontend is picked up at once
+            # (the hashed files under /assets can be cached as usual).
+            return FileResponse(static_dir / "index.html", headers={"Cache-Control": "no-cache"})
 
     return app
