@@ -11,6 +11,7 @@ Requires [uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org/) 20+
 ```bash
 uv sync                                   # Python packages (FastAPI, sentence-transformers ...)
 uv run optifit-prepare                    # frames, sample reviews, search vectors, review insights (~10 min)
+uv run optifit-preferred-images           # one front photo per frame (~25 min, optional)
 uv run optifit-silhouettes                # front outlines for Compare (~10 min, optional)
 cd frontend && npm install && npm run build && cd ..   # React pages -> frontend/dist
 uv run optifit                            # open http://127.0.0.1:8000
@@ -75,7 +76,13 @@ uv run optifit                            # open http://127.0.0.1:8000
    * `vec_products` and `vec_reviews`: [sqlite-vec](https://github.com/asg017/sqlite-vec) `vec0` virtual tables of 384-d MiniLM vectors with cosine distance (rowid = frame id / review id). Queries are k-nearest-neighbour `MATCH` searches inside SQLite. `vec_meta` stores the encoder and a fingerprint of the product paragraphs: when either changes the vectors are rebuilt; reviews missing a vector are embedded at start-up, and a posted review is embedded at once.
    * `frames_fts`: the FTS5 keyword table (porter stemming) for model numbers and exact words.
 
-7. **Silhouettes** — `uv run optifit-silhouettes` fills `silhouettes` (one row per frame) offline, in about 10 minutes on 4 processes:
+7. **Preferred images** — `uv run optifit-preferred-images` picks one straight-on front photo per frame and stores it in `preferred_images` (`image_path`, `view`, `front_score`, `source` auto/manual, `confidence` clear/unclear). It also sets `frames.thumbnail_path` to it, so cards, Compare and the first photo of the product gallery use it; `optifit-prepare` keeps it when it rebuilds `frames`.
+
+   * *Choice:* the shown colour's first eight photos (videos skipped) are scored like the silhouette front view. The brand's usual front view wins if it scores at least 0.5 (Oakley, Ray-Ban and Oliver Peoples view 2, Garrett Leight view 1; Tom Ford has no fixed habit), because a view from above or from behind can score as high as the front. Otherwise the best score wins; under 0.5 the pick is marked *unclear*.
+   * *Fixes:* `--set ID=VIEW` saves a manual choice in `data/silhouette_overrides.csv` (shared with the silhouettes) and redoes that frame.
+   * *Current build:* all 1,233 frames have one. 3 Ray-Ban picks were views from above and were set by hand (363, 417, 546). 3 Tom Ford rimless frames are marked unclear (138, 141, 207), but checked by eye they show the front.
+
+8. **Silhouettes** — `uv run optifit-silhouettes` fills `silhouettes` (one row per frame) offline, in about 10 minutes on 4 processes:
 
    * *Front photo:* the first four photos of the shown colour (or the first colourway when none is flagged) are cut out and scored; a straight-on front is wide, left-right symmetric and has two lens openings. The brand's usual front view gets a small bonus.
    * *Cut-out:* pixels clearly unlike the background colour (read from the image border), gaps closed, largest piece kept. Each lens is the convex hull of the background the rim encloses, so a temple seen through the lens does not split it. The mirror reflection under many product shots is cut off just below the lenses.
@@ -85,7 +92,7 @@ uv run optifit                            # open http://127.0.0.1:8000
 
    Current build: 1,163 of 1,233 frames have an outline (1,036 good, 127 rough); 70 have none (45 of them Oakleys, mostly sport and rimless frames whose cut-out failed).
 
-8. **Review intelligence** — `uv run optifit-insights` (part of `optifit-prepare`) fills `review_insights`, one row per review; reviews posted on the site are analysed when saved.
+9. **Review intelligence** — `uv run optifit-insights` (part of `optifit-prepare`) fills `review_insights`, one row per review; reviews posted on the site are analysed when saved.
 
    * *Sentiment:* the local model [cardiffnlp/twitter-roberta-base-sentiment-latest](https://huggingface.co/cardiffnlp/twitter-roberta-base-sentiment-latest) (RoBERTa, positive / neutral / negative, ~500 MB, downloaded once). The title and text get one label; each sentence of the text gets its own too, so a 4-star review can still carry a complaint. Distinct texts are scored once (the sample reviews repeat sentences), about 6 minutes for all 3,600 on a CPU.
    * *Themes:* each sentence is tagged comfort, fit, weight, durability, style or value by cosine similarity (MiniLM, the search model) to a few example sentences per theme, backed by a short keyword list. Bump `THEMES_VERSION` after changing them and every review is re-analysed.

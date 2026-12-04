@@ -413,6 +413,9 @@ def build_frames(db_path: Path = DEFAULT_DB) -> int:
                 f"INSERT INTO {FRAMES_TABLE} ({', '.join(cols)}) "
                 f"VALUES ({', '.join('?' for _ in cols)})",
                 [tuple(r[c] for c in cols) for r in rows])
+        from optifit.data.preferred_images import apply_to_frames
+
+        apply_to_frames(conn)  # keep the front photo picked by optifit-preferred-images
         for col in ("brand", "shape", "material_family", "gender", "price", "model", "colour_family",
                 "weight_class", "nose_pad", "lens_width", "bridge", "temple"):
             conn.execute(f"CREATE INDEX idx_frames_{col} ON {FRAMES_TABLE}({col})")

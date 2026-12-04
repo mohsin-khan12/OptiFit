@@ -364,13 +364,16 @@ SELECT * FROM base WHERE pos = 1"""
             f["insights"] = product_insights(conn, product_id)
         finally:
             conn.close()
-        f["thumbnail"] = image_url(f.pop("thumbnail_path"), 480)
+        preferred = f.pop("thumbnail_path")
+        f["thumbnail"] = image_url(preferred, 480)
         for key in ("is_smart",):
             f[key] = bool(f[key])
         for key in ("blue_block", "clip_on"):
             f[key] = None if f[key] is None else bool(f[key])
         images = [i for i in images
                   if not is_video(images_dir / i["image_path"].split("/", 1)[-1])]
+        # the preferred front photo (frames.thumbnail_path) leads the gallery
+        images.sort(key=lambda i: i["image_path"] != preferred)
         f["images"] = [{"url": image_url(i["image_path"]),
                         "large": image_url(i["image_path"], 960),
                         "thumb": image_url(i["image_path"], 160),
