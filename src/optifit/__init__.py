@@ -21,12 +21,17 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=int(os.environ.get("PORT", 8000)))
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
-    from optifit import hub
+    from optifit.api.warmup import Warmup
 
-    hub.fetch()
-    print("Loading the search model and index (first run embeds every product, ~1 min) ...")
-    from optifit.api.app import create_app
+    def load():
+        from optifit import hub
 
-    app = create_app(backup=hub.ReviewBackup.from_env())
-    print(f"OptiFit is ready at http://{args.host}:{args.port}")
-    uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
+        hub.fetch()
+        from optifit.api.app import create_app
+
+        return create_app(backup=hub.ReviewBackup.from_env())
+
+    # The port opens at once with a "starting up" page; the site loads behind it.
+    print("Loading the data, search model and index (first run embeds every product, ~1 min) ...")
+    print(f"OptiFit will be at http://{args.host}:{args.port}")
+    uvicorn.run(Warmup(load), host=args.host, port=args.port, log_level="warning")

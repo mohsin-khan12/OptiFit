@@ -36,10 +36,10 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 COPY pyproject.toml uv.lock README.md ./
 COPY src/ src/
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-default-groups
-# Bake the small search model (all-MiniLM-L6-v2, ~90 MB) into the image, so a
-# start-up does not depend on the Hub for it.
-RUN .venv/bin/python -c "from sentence_transformers import SentenceTransformer as S; \
-S('sentence-transformers/all-MiniLM-L6-v2', device='cpu')"
+# Bake the search model (all-MiniLM-L6-v2 as ONNX, ~90 MB, from its Hub repo) into
+# the image, so a start-up neither downloads it nor imports PyTorch.
+RUN .venv/bin/python -c "from huggingface_hub import hf_hub_download as get; \
+[get('sentence-transformers/all-MiniLM-L6-v2', f) for f in ('onnx/model.onnx', 'tokenizer.json')]"
 
 # -------------------------------------------------------------------- test
 FROM deps AS test
@@ -70,8 +70,11 @@ ENV PATH=/app/.venv/bin:$PATH \
     PORT=8000 \
     MALLOC_ARENA_MAX=2 \
     OMP_NUM_THREADS=1 \
-    TOKENIZERS_PARALLELISM=false
-# The last three keep memory near 400 MB, inside Render's free 512 MB.
+    TOKENIZERS_PARALLELISM=false \
+    OPTIFIT_ENCODER=onnx
+# The search model runs on ONNX Runtime, so start-up never imports PyTorch: that
+# import alone took nearly 5 minutes on Render's 0.1 CPU. PyTorch stays installed
+# for the optional RoBERTa sentiment (OPTIFIT_SENTIMENT=roberta, on the Space).
 WORKDIR /app
 COPY --from=deps --chown=optifit:optifit /app /app
 COPY --from=frontend --chown=optifit:optifit /web/dist frontend/dist
@@ -79,7 +82,7 @@ COPY --chown=optifit:optifit data/silhouette_overrides.csv data/silhouette_overr
 RUN mkdir -p data/processed Images && chown -R optifit:optifit data Images
 USER optifit
 EXPOSE 8000
-# Generous start period: the first start downloads the data and loads the model.
-HEALTHCHECK --interval=30s --timeout=5s --start-period=180s --retries=3 \
+# The port opens at once (optifit.api.warmup), so the health check answers early.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
     CMD python -c "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.environ.get(\"PORT\", \"8000\")}/api/health', timeout=4)" || exit 1
 CMD ["optifit"]

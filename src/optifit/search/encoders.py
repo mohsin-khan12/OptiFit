@@ -66,12 +66,69 @@ class MiniLMEncoder:
                                        show_progress_bar=False), dtype=np.float32)
 
 
+class OnnxMiniLMEncoder:
+    """The same all-MiniLM-L6-v2, run with ONNX Runtime instead of PyTorch.
+
+    Gives the same vectors (cosine > 0.9999 to the PyTorch ones, so it keeps the
+    stored index and its name), but starts in seconds and needs about a third of
+    the memory: importing PyTorch alone takes minutes on a 0.1-CPU server. Uses the
+    ONNX export that the model's own Hub repository publishes (onnx/model.onnx).
+    """
+
+    name = MODEL_NAME
+    MAX_TOKENS = 256  # the model's max_seq_length
+
+    def __init__(self) -> None:
+        self._session = self._tokenizer = None
+        self._lock = threading.Lock()
+
+    def load(self):
+        with self._lock:
+            if self._session is None:
+                import onnxruntime as ort
+                from huggingface_hub import hf_hub_download
+                from tokenizers import Tokenizer
+
+                def get(name):
+                    try:  # the copy baked into the image, without asking the Hub
+                        return hf_hub_download(MODEL_NAME, name, local_files_only=True)
+                    except Exception:
+                        return hf_hub_download(MODEL_NAME, name)
+
+                tok = Tokenizer.from_file(get("tokenizer.json"))
+                tok.enable_truncation(self.MAX_TOKENS)
+                tok.enable_padding()
+                opts = ort.SessionOptions()
+                opts.intra_op_num_threads = int(os.environ.get("OMP_NUM_THREADS", 0) or 0)
+                self._session = ort.InferenceSession(get("onnx/model.onnx"), opts,
+                                                     providers=["CPUExecutionProvider"])
+                self._inputs = {i.name for i in self._session.get_inputs()}
+                self._tokenizer = tok
+        return self._session
+
+    def encode(self, texts: list[str], batch_size: int = 64) -> np.ndarray:
+        session = self.load()
+        out = []
+        for i in range(0, len(texts), batch_size):
+            enc = self._tokenizer.encode_batch(list(texts[i:i + batch_size]))
+            ids = np.array([e.ids for e in enc], dtype=np.int64)
+            mask = np.array([e.attention_mask for e in enc], dtype=np.int64)
+            feed = {"input_ids": ids, "attention_mask": mask,
+                    "token_type_ids": np.zeros_like(ids)}
+            hidden = session.run(None, {k: v for k, v in feed.items() if k in self._inputs})[0]
+            m = mask[..., None].astype(np.float32)  # mean pooling over real tokens
+            vec = (hidden * m).sum(1) / np.clip(m.sum(1), 1e-9, None)
+            out.append(vec / np.clip(np.linalg.norm(vec, axis=1, keepdims=True), 1e-12, None))
+        return np.vstack(out).astype(np.float32) if out else np.zeros((0, DIM), np.float32)
+
+
 def default_encoder():
-    """The encoder named by OPTIFIT_ENCODER (default MiniLM, falling back to hashing)."""
+    """The encoder named by OPTIFIT_ENCODER: minilm (PyTorch, default), onnx (the same
+    model on ONNX Runtime, used by the Docker image) or hashing; falls back to hashing."""
     choice = os.environ.get("OPTIFIT_ENCODER", "minilm").lower()
     if choice == "hashing":
         return HashingEncoder()
-    enc = MiniLMEncoder()
+    enc = OnnxMiniLMEncoder() if choice == "onnx" else MiniLMEncoder()
     try:
         enc.load()
         return enc

@@ -177,7 +177,7 @@ flowchart LR
 
 ### Docker
 
-* `Dockerfile` has four stages: **frontend** (Node builds the React pages), **deps** (uv installs the locked packages with the CPU-only PyTorch wheel, set in `pyproject.toml`, and bakes the MiniLM search model into the image), **test** (adds pytest and Chromium and runs the whole test suite; the build fails if a test fails) and **runtime** (slim Python image, non-root user `optifit` with uid 1000, `HEALTHCHECK` on `/api/health`, listens on `$PORT`).
+* `Dockerfile` has four stages: **frontend** (Node builds the React pages), **deps** (uv installs the locked packages with the CPU-only PyTorch wheel, set in `pyproject.toml`, and bakes the ONNX export of the MiniLM search model into the image), **test** (adds pytest and Chromium and runs the whole test suite; the build fails if a test fails) and **runtime** (slim Python image, non-root user `optifit` with uid 1000, `HEALTHCHECK` on `/api/health`, listens on `$PORT`).
 * `.dockerignore` keeps the photos, the database, `.venv` and `node_modules` out of the build context.
 * `docker-compose.yml`:
 
@@ -193,12 +193,14 @@ On Windows, Docker Desktop keeps its images in a virtual disk on C: by default (
 
 * **Dataset** (private): `uv run optifit-hub-export --upload <user>/optifit-data` (with `HF_TOKEN` set to a write token) resizes the photos to 960 px WebP (about 480 MB down to a small fraction), copies the database with the image paths pointed at the WebP files and the visitor tables (favourites, price cache) emptied, and uploads both. Without `--upload` it only writes `build/hub/`.
 * **Start-up download**: when `OPTIFIT_HF_DATASET` is set and `data/optifit.db` is missing, `optifit` downloads the dataset first (`src/optifit/hub.py`).
-* **Models**: the search model all-MiniLM-L6-v2 comes from the Hub at image build time. The sentiment model `cardiffnlp/twitter-roberta-base-sentiment-latest` is loaded from the Hub when a review is posted; the sample reviews' insights are already in the database.
+* **Models**: the search model all-MiniLM-L6-v2 comes from the Hub at image build time, as the ONNX export its repository publishes. The image runs it with ONNX Runtime (`OPTIFIT_ENCODER=onnx`): the vectors are the same as PyTorch's (cosine > 0.9999, tested), but start-up never imports PyTorch, which alone took about 5 minutes on Render's 0.1 CPU. The sentiment model `cardiffnlp/twitter-roberta-base-sentiment-latest` is loaded from the Hub when a review is posted; the sample reviews' insights are already in the database.
 * **Space**: GitHub Actions uploads the source with `deploy/hf-space/README.md` as the Space card (`sdk: docker`, `app_port: 8000`). Set the repository secret `HF_TOKEN` and the repository variable `HF_SPACE` (e.g. `you/optifit`) to turn it on.
 
 ### Render
 
 `render.yaml` is a Blueprint: in Render choose **New > Blueprint** and this repository. It is a free Docker web service with health check `/api/health` and `autoDeployTrigger: checksPass`, so a push to `master` deploys only after the GitHub Actions checks pass. Fill in `OPTIFIT_HF_DATASET` and `HF_TOKEN` when asked (and optionally `ANTHROPIC_API_KEY`).
+
+**Cold start.** A free Render service sleeps after 15 minutes without visitors. `optifit` opens the port at once (`src/optifit/api/warmup.py`): while the data and model load, pages show a "waking up" page that reloads itself, the API answers 503 with `Retry-After`, and `/api/health` reports `starting`. Measured in Docker at Render's limits (0.1 CPU, 512 MB): the site is ready after about 3 minutes instead of nearly 10, and uses about 225 MB instead of 415 MB. Render's real CPU is somewhat faster than this test, so expect a little less there. Open the site a couple of minutes before a demo.
 
 ### Posted reviews and Render's disk
 

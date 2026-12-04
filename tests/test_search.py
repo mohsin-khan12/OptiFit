@@ -115,3 +115,20 @@ def test_reseeded_reviews_replace_old_vectors(db, tmp_path):
     stored = {r[0] for r in conn.execute("SELECT rowid FROM vec_reviews")}
     conn.close()
     assert stored == set(e.review_ids)
+
+
+def test_onnx_encoder_matches_pytorch_minilm():
+    """The Docker image's ONNX encoder must give the stored (PyTorch) vectors."""
+    import numpy as np
+    import pytest
+
+    from optifit.search.encoders import MiniLMEncoder, OnnxMiniLMEncoder
+
+    texts = ["lightweight round titanium frames for women", "ok"]
+    try:
+        a = MiniLMEncoder().encode(texts)
+        b = OnnxMiniLMEncoder().encode(texts)
+    except Exception as exc:  # offline and not cached
+        pytest.skip(f"model not available: {exc}")
+    assert OnnxMiniLMEncoder.name == MiniLMEncoder.name
+    assert np.all((a * b).sum(1) > 0.999)
