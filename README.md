@@ -151,6 +151,67 @@ The first time, install the browser for the end-to-end tests: `uv run playwright
 
 The other tests cover loading, image linking, cleaning and fit attributes, structured review seeding and the table upgrade, query parsing, the sqlite-vec vector store, the search engine and every API endpoint including favourites (on a small test database with the offline encoder, so no model download is needed).
 
+## Deployment
+
+The site runs from one Docker image, tested and built by GitHub Actions, served by **Render** (main URL) and a **Hugging Face Space** (backup with more memory). The data that is too big for git, the database and the 1,233 photos, lives in a **Hugging Face dataset** that the container downloads when it starts.
+
+```mermaid
+flowchart LR
+    dev["git push master"] --> gha
+    subgraph gha["GitHub Actions (ci-cd.yml)"]
+        t["test: docker build --target test<br/>pytest + Playwright in the container"] --> b["build: runtime image,<br/>smoke test /api/health"]
+        b --> ghcr[("GHCR image<br/>optifit:latest")]
+        b --> sp["deploy-space:<br/>push source to HF Space"]
+    end
+    gha -- "checks pass" --> render["Render web service<br/>(render.yaml, Docker, free plan)"]
+    sp --> space["Hugging Face Space<br/>(Docker, same image)"]
+    subgraph hub["Hugging Face Hub"]
+        ds[("dataset: data/optifit.db<br/>Images/*.webp, reviews/*.jsonl")]
+        m[("models: all-MiniLM-L6-v2,<br/>twitter-roberta sentiment")]
+    end
+    ds -- "download at start-up" --> render & space
+    render & space -- "back up posted reviews" --> ds
+    m -- "baked into image / loaded on demand" --> render & space
+    user(("visitor")) --> render & space
+```
+
+### Docker
+
+* `Dockerfile` has four stages: **frontend** (Node builds the React pages), **deps** (uv installs the locked packages with the CPU-only PyTorch wheel, set in `pyproject.toml`, and bakes the MiniLM search model into the image), **test** (adds pytest and Chromium and runs the whole test suite; the build fails if a test fails) and **runtime** (slim Python image, non-root user `optifit` with uid 1000, `HEALTHCHECK` on `/api/health`, listens on `$PORT`).
+* `.dockerignore` keeps the photos, the database, `.venv` and `node_modules` out of the build context.
+* `docker-compose.yml`:
+
+```bash
+docker compose up --build web                    # http://localhost:8000 with your local data/ and Images/
+docker compose --profile test build tests        # the test suite inside the container
+OPTIFIT_HF_DATASET=you/optifit-data docker compose --profile hub up web-hub   # data from the Hub, 512 MB limit like Render
+```
+
+On Windows, Docker Desktop keeps its images in a virtual disk on C: by default (about 3 GB for this project). To keep it off C:, move it under Docker Desktop > Settings > Resources > Advanced > Disk image location.
+
+### Hugging Face
+
+* **Dataset** (private): `uv run optifit-hub-export --upload <user>/optifit-data` (with `HF_TOKEN` set to a write token) resizes the photos to 960 px WebP (about 480 MB down to a small fraction), copies the database with the image paths pointed at the WebP files and the visitor tables (favourites, price cache) emptied, and uploads both. Without `--upload` it only writes `build/hub/`.
+* **Start-up download**: when `OPTIFIT_HF_DATASET` is set and `data/optifit.db` is missing, `optifit` downloads the dataset first (`src/optifit/hub.py`).
+* **Models**: the search model all-MiniLM-L6-v2 comes from the Hub at image build time. The sentiment model `cardiffnlp/twitter-roberta-base-sentiment-latest` is loaded from the Hub when a review is posted; the sample reviews' insights are already in the database.
+* **Space**: GitHub Actions uploads the source with `deploy/hf-space/README.md` as the Space card (`sdk: docker`, `app_port: 8000`). Set the repository secret `HF_TOKEN` and the repository variable `HF_SPACE` (e.g. `you/optifit`) to turn it on.
+
+### Render
+
+`render.yaml` is a Blueprint: in Render choose **New > Blueprint** and this repository. It is a free Docker web service with health check `/api/health` and `autoDeployTrigger: checksPass`, so a push to `master` deploys only after the GitHub Actions checks pass. Fill in `OPTIFIT_HF_DATASET` and `HF_TOKEN` when asked (and optionally `ANTHROPIC_API_KEY`).
+
+### Posted reviews and Render's disk
+
+Render's free plan has no persistent disk: the SQLite file is rebuilt from the dataset on every restart, and a free service restarts after 15 minutes without visitors. So that posted reviews are not lost, each new review is also appended to `reviews/<OPTIFIT_INSTANCE>.jsonl` in the dataset (Render writes `render.jsonl`, the Space `space.jsonl`), and on start-up the reviews from all those files are put back before the search index loads. This needs `HF_TOKEN` to have write access to the dataset. Saved frames (favourites) are not backed up: they are tied to a browser cookie and are fine to lose. A paid Render disk or a hosted database would replace this if the site ever had real traffic.
+
+### CI/CD
+
+`.github/workflows/ci-cd.yml` runs on every push and pull request:
+
+1. **test**: builds the `test` stage, so the unit, API and Playwright tests run inside the same image the site runs in.
+2. **build**: builds the runtime image, starts it on the tests' small catalogue and waits for `/api/health`; on `master` pushes it to `ghcr.io/<owner>/optifit` (tags `latest` and `sha-<commit>`).
+3. **deploy**: Render deploys itself once the checks pass; the **deploy-space** job pushes the same source to the Hugging Face Space.
+
 ## Project layout
 
 ```
@@ -160,6 +221,9 @@ src/optifit/data/    data cleaning, normalisation, validation, SQLite loading
 src/optifit/api/     FastAPI app and endpoints (app.py)
 src/optifit/search/  query parsing, encoders, hybrid search engine
 frontend/            React + Vite website (built into frontend/dist, served by FastAPI)
+src/optifit/hub.py   Hugging Face dataset export, start-up download, review backup
+Dockerfile, docker-compose.yml, render.yaml, .github/workflows/   deployment and CI/CD
+deploy/              Hugging Face Space card, CI smoke-test helper
 tests/               pytest unit, API and end-to-end tests
 notebooks/           evaluation notebooks (precision@5, etc.)
 docs/                technical and evaluation documentation

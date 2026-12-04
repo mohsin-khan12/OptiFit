@@ -1,0 +1,24 @@
+# Keep the build context small: the photos (GB) and the database come from the
+# Hugging Face dataset at start-up, or are mounted by docker-compose.
+Images/
+build/
+data/*.db
+data/*.db-*
+data/processed/
+.venv/
+**/__pycache__/
+*.py[oc]
+.pytest_cache/
+.pytest_tmp/
+test-results/
+frontend/node_modules/
+frontend/dist/
+notebooks/
+outputs/
+docs/
+.git/
+.github/
+.env
+.env.*
+!.env.example
+*.ipynb

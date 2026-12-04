@@ -1,0 +1,46 @@
+# Local runs with Docker.
+#
+#   docker compose up --build web          # the site on http://localhost:8000, using your
+#                                          # local data/optifit.db and Images/ folder
+#   docker compose --profile hub up web-hub  # the same image, data from the Hugging Face dataset
+#   docker compose --profile test build tests  # the test suite inside the container
+#
+# ANTHROPIC_API_KEY (price check, review summaries) is read from .env if present.
+
+services:
+  web:
+    build: .
+    image: optifit:local
+    ports: ["8000:8000"]
+    environment:
+      OPTIFIT_SENTIMENT: ${OPTIFIT_SENTIMENT:-roberta}
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - ./data:/app/data            # the prepared database (read-write: reviews, favourites)
+      - ./Images:/app/Images:ro     # the original photos
+      - hf-cache:/app/.cache/huggingface
+    restart: unless-stopped
+
+  web-hub:
+    profiles: [hub]
+    image: optifit:local
+    build: .
+    ports: ["8001:8000"]
+    environment:
+      OPTIFIT_HF_DATASET: ${OPTIFIT_HF_DATASET:?set OPTIFIT_HF_DATASET, e.g. you/optifit-data}
+      HF_TOKEN: ${HF_TOKEN:-}
+      OPTIFIT_INSTANCE: local-docker
+      OPTIFIT_SENTIMENT: lexicon
+    mem_limit: 512m                 # the same memory as Render's free plan
+
+  tests:
+    profiles: [test]
+    build:
+      context: .
+      target: test
+    image: optifit:test
+
+volumes:
+  hf-cache:
