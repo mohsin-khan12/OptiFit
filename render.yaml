@@ -1,0 +1,32 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+# In Render: New > Blueprint > pick this repository. Render builds the Dockerfile
+# (its last stage, "runtime") and redeploys on every push to master, but only
+# after the GitHub Actions checks (tests in the container) have passed.
+services:
+  - type: web
+    name: optifit
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: master
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeployTrigger: checksPass
+    envVars:
+      # Hugging Face dataset with data/optifit.db and Images/ (see optifit-hub-export).
+      - key: OPTIFIT_HF_DATASET
+        sync: false
+      # Token that can read the dataset and write reviews/render.jsonl, so posted
+      # reviews survive restarts (Render's free disk is wiped on every restart).
+      - key: HF_TOKEN
+        sync: false
+      - key: OPTIFIT_INSTANCE
+        value: render
+      # 512 MB RAM on the free plan: the word-list sentiment for new reviews
+      # (the RoBERTa insights of the sample reviews are already in the database).
+      - key: OPTIFIT_SENTIMENT
+        value: lexicon
+      # Optional: enables the price check and review summaries.
+      - key: ANTHROPIC_API_KEY
+        sync: false

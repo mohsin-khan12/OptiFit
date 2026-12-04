@@ -158,7 +158,9 @@ def card(row: dict) -> dict:
 
 def create_app(db_path: Path = DEFAULT_DB, images_dir: Path = DEFAULT_IMAGES_DIR,
                encoder=None, price_client=None, sentiment=None, summary_client=AUTO,
-               static_dir: Path = DEFAULT_STATIC, thumbs_dir: Path = DEFAULT_THUMBS) -> FastAPI:
+               static_dir: Path = DEFAULT_STATIC, thumbs_dir: Path = DEFAULT_THUMBS,
+               backup=None) -> FastAPI:
+    """The website. ``backup`` (an optifit.hub.ReviewBackup) keeps posted reviews off-disk."""
     db_path, images_dir, thumbs_dir = Path(db_path), Path(images_dir), Path(thumbs_dir)
     if encoder is None:
         from optifit.search.encoders import default_encoder
@@ -170,6 +172,8 @@ def create_app(db_path: Path = DEFAULT_DB, images_dir: Path = DEFAULT_IMAGES_DIR
         create_table(conn)
         conn.executescript(FAVORITES_SCHEMA)
     conn.close()
+    if backup is not None:  # put back reviews posted before the last restart
+        backup.restore(db_path)
 
     engine = SearchEngine(db_path, encoder)
 
@@ -433,6 +437,8 @@ SELECT * FROM base WHERE pos = 1"""
         finally:
             conn.close()
         engine.add_review(row)
+        if backup is not None:
+            backup.save(row)
         row["is_sample"] = False
         return row
 
