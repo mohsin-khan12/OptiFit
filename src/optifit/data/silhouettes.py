@@ -245,10 +245,11 @@ def silhouette_for(frame: dict, images: list[tuple[int, str]], images_dir: Path,
     from optifit.data.clean import is_video
 
     candidates = []
-    for view, path in images:
+    for pos, (view, path) in enumerate(images):
         if force_view is not None and view != force_view:
             continue
-        if force_view is None and view > CANDIDATE_VIEWS:
+        # the first photos still on disk (after optifit-archive-images only the preferred one)
+        if force_view is None and pos >= CANDIDATE_VIEWS:
             continue
         file = images_dir / path.split("/", 1)[-1]
         if not file.is_file() or is_video(file):

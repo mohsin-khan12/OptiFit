@@ -80,6 +80,7 @@ uv run optifit                            # open http://127.0.0.1:8000
 
    * *Choice:* the shown colour's first eight photos (videos skipped) are scored like the silhouette front view. The brand's usual front view wins if it scores at least 0.5 (Oakley, Ray-Ban and Oliver Peoples view 2, Garrett Leight view 1; Tom Ford has no fixed habit), because a view from above or from behind can score as high as the front. Otherwise the best score wins; under 0.5 the pick is marked *unclear*.
    * *Fixes:* `--set ID=VIEW` saves a manual choice in `data/silhouette_overrides.csv` (shared with the silhouettes) and redoes that frame.
+   * *Set aside the rest:* `uv run optifit-archive-images` moves every other photo to `Images/unused/<Brand>/` (nothing is deleted), lists each move in `Images/unused/manifest.csv` and drops those photos from `product_images`, so the site shows only the preferred photo. `--restore` moves them back and relinks. `Images/unused` is never read as a brand. Done on 4 Dec 2026: 10,301 photos (4.9 GB) moved, 1,233 kept (about 460 MB).
    * *Current build:* all 1,233 frames have one. 3 Ray-Ban picks were views from above and were set by hand (363, 417, 546). 3 Tom Ford rimless frames are marked unclear (138, 141, 207), but checked by eye they show the front.
 
 8. **Silhouettes** — `uv run optifit-silhouettes` fills `silhouettes` (one row per frame) offline, in about 10 minutes on 4 processes:

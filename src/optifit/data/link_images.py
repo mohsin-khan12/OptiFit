@@ -41,6 +41,7 @@ from optifit.data.load_raw import DEFAULT_DB, PROJECT_ROOT, RAW_TABLE
 DEFAULT_IMAGES_DIR = PROJECT_ROOT / "Images"
 IMAGES_TABLE = "product_images"
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
+UNUSED_DIR = "unused"  # Images/unused/<Brand>/: set-aside photos, not linked
 
 _VIEW_SUFFIX = re.compile(r"^(?P<name>.+)-(?P<view>\d+)$")
 
@@ -69,10 +70,15 @@ def parse_image(path: Path, brand: str) -> ImageFile | None:
                      int(match["view"]), path)
 
 
+def brand_dirs(images_dir: Path) -> list[Path]:
+    """The brand folders under Images/ (the 'unused' folder is not a brand)."""
+    return sorted(p for p in images_dir.iterdir() if p.is_dir() and p.name != UNUSED_DIR)
+
+
 def scan_images(images_dir: Path) -> tuple[list[ImageFile], list[Path]]:
     """Return (parsed images, files whose names could not be parsed)."""
     parsed, unparsed = [], []
-    for brand_dir in sorted(p for p in images_dir.iterdir() if p.is_dir()):
+    for brand_dir in brand_dirs(images_dir):
         for path in sorted(brand_dir.iterdir()):
             if path.suffix.lower() not in IMAGE_EXTENSIONS:
                 continue
@@ -149,7 +155,7 @@ def link_images(images_dir: Path = DEFAULT_IMAGES_DIR, db_path: Path = DEFAULT_D
     """(Re)build the product_images table. Returns a summary of what matched."""
     images, unparsed = scan_images(images_dir)
     with sqlite3.connect(db_path) as conn:
-        brands = sorted(p.name for p in images_dir.iterdir() if p.is_dir())
+        brands = [d.name for d in brand_dirs(images_dir)]
         rows = conn.execute(
             f'SELECT raw_id, Brand, "Model Number", "Colour Code", Link FROM {RAW_TABLE} '
             f"WHERE Brand IN ({', '.join('?' for _ in brands)})", brands).fetchall()

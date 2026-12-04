@@ -25,6 +25,7 @@ optifit-seed-reviews = "optifit.data.reviews:main"
 optifit-prepare = "optifit.prepare:main"
 optifit-silhouettes = "optifit.data.silhouettes:main"
 optifit-preferred-images = "optifit.data.preferred_images:main"
+optifit-archive-images = "optifit.data.archive_images:main"
 optifit-insights = "optifit.insights:main"
 optifit-insights-eval = "optifit.insights_eval:main"
 
