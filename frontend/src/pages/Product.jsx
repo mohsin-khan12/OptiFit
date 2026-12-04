@@ -5,6 +5,8 @@ import Insights from "../components/Insights.jsx";
 import { useCompare } from "../compare.jsx";
 import { ErrorNote, Loading, Stars } from "../components/bits.jsx";
 import { SaveButton } from "../favorites.jsx";
+import { useAuth } from "../auth.jsx";
+import { KittenMark } from "../components/Kitten.jsx";
 
 export default function Product() {
   const { id } = useParams();
@@ -234,7 +236,8 @@ function Reviews({ product, onAdded }) {
 }
 
 function ReviewForm({ productId, onAdded }) {
-  const empty = { author: "", rating: 0, comfort: 0, sports_use: 0, age_effect: "", age_group: "", body: "", face_width: "" };
+  const { user, ready } = useAuth();
+  const empty = { rating: 0, comfort: 0, sports_use: 0, age_effect: "", age_group: "", body: "", face_width: "" };
   const [f, setF] = useState(empty);
   const [state, setState] = useState({ busy: false, error: null, done: false });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -258,15 +261,29 @@ function ReviewForm({ productId, onAdded }) {
     }
   };
 
+  if (ready && !user) {
+    return (
+      <div className="rform" id="write-review">
+        <h3>Write a review</h3>
+        <p className="login-nudge">
+          <KittenMark size={44} />
+          <span>Reviews are posted under your OptiFit username.{" "}
+            <Link to={`/login?next=${encodeURIComponent(`/frames/${productId}#write-review`)}`}>Log in or sign up</Link> to write one.
+          </span>
+        </p>
+      </div>
+    );
+  }
+
   return (
     <form className="rform" id="write-review" onSubmit={submit}>
       <h3>Write a review</h3>
+      {user && <p className="mute small">Posting as <b className="ink">{user.username}</b></p>}
       <RateRow label="Overall" value={f.rating} onChange={(n) => setF({ ...f, rating: n })} />
       <RateRow label="Comfort" value={f.comfort} onChange={(n) => setF({ ...f, comfort: n })} />
       <RateRow label="For sport" value={f.sports_use} onChange={(n) => setF({ ...f, sports_use: n === f.sports_use ? 0 : n })}
         hint="optional, leave empty if you have not tried" />
       <AgeEffect value={f.age_effect} onChange={(a) => setF({ ...f, age_effect: a })} />
-      <label>Your name<input required minLength={2} maxLength={60} value={f.author} onChange={set("author")} /></label>
       <label>Your age group
         <select required value={f.age_group} onChange={set("age_group")}>
           <option value="" disabled>Choose…</option>

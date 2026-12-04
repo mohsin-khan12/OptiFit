@@ -21,7 +21,8 @@ Space settings (Settings > Variables and secrets):
 | --- | --- | --- |
 | `OPTIFIT_HF_DATASET` | variable | the dataset with the database and photos, e.g. `you/optifit-data` |
 | `OPTIFIT_INSTANCE` | variable | `space` |
-| `HF_TOKEN` | secret | a token that can read the dataset and write `reviews/` |
+| `HF_TOKEN` | secret | a token that can read the dataset and write `reviews/` and `accounts/` |
+| `OPTIFIT_SECRET_KEY` | secret | any long random string; signs the login cookies (e.g. `python -c "import secrets; print(secrets.token_urlsafe(32))"`) |
 | `ANTHROPIC_API_KEY` | secret | optional: price check and review summaries |
 
 Source code: https://github.com/mohsin-khan12/OptiFit

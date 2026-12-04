@@ -17,6 +17,10 @@ review posted on the live site would be lost. With ``HF_TOKEN`` (write access
 to the dataset) set, each new review is also appended to
 ``reviews/<OPTIFIT_INSTANCE>.jsonl`` in the dataset, and every start-up puts
 the reviews from all those files back before the search index is loaded.
+User accounts (optifit.accounts) are kept the same way, in
+``accounts/<OPTIFIT_INSTANCE>.jsonl``: the username, the salted scrypt hash of
+the password and the creation time, never the password itself. Keep the
+dataset private.
 """
 
 from __future__ import annotations
@@ -30,6 +34,7 @@ import sqlite3
 import threading
 from pathlib import Path
 
+from optifit.accounts import USER_COLUMNS, USERS_TABLE, restore_users
 from optifit.data.link_images import DEFAULT_IMAGES_DIR
 from optifit.data.load_raw import DEFAULT_DB, PROJECT_ROOT
 from optifit.data.reviews import REVIEWS_TABLE
@@ -39,10 +44,11 @@ log = logging.getLogger(__name__)
 DATASET_ENV = "OPTIFIT_HF_DATASET"
 DB_IN_REPO = "data/optifit.db"
 REVIEWS_DIR = "reviews"
+ACCOUNTS_DIR = "accounts"
 REVIEW_COLUMNS = ("product_id", "author", "rating", "title", "body", "comfort", "sports_use",
-                  "age_effect", "face_width", "age_group", "created_at")
+                  "age_effect", "face_width", "age_group", "created_at", "user_id")
 # Tables that hold visitor or cache data, emptied in the published copy.
-PRIVATE_TABLES = ("favorites", "price_checks")
+PRIVATE_TABLES = ("favorites", "price_checks", USERS_TABLE)
 
 
 # ------------------------------------------------------------------ export
@@ -185,16 +191,26 @@ def fetch(repo_id: str | None = None, root: Path = PROJECT_ROOT, force: bool = F
 
 # ---------------------------------------------------------- review backup
 class ReviewBackup:
-    """Keeps posted reviews in the dataset repo, so they survive a wiped disk."""
+    """Keeps posted reviews and user accounts in the dataset repo, so they survive a wiped disk.
+
+    Each kind has one JSON-lines file per deployment: ``reviews/<instance>.jsonl``
+    and ``accounts/<instance>.jsonl``.
+    """
+
+    COLUMNS = {REVIEWS_DIR: REVIEW_COLUMNS, ACCOUNTS_DIR: USER_COLUMNS}
+    MESSAGES = {REVIEWS_DIR: "Back up a posted review", ACCOUNTS_DIR: "Back up a new account"}
 
     def __init__(self, repo_id: str, instance: str = "local", api=None) -> None:
         if api is None:
             from huggingface_hub import HfApi
             api = HfApi()
-        self.repo_id, self.api = repo_id, api
-        self.path_in_repo = f"{REVIEWS_DIR}/{instance}.jsonl"
-        self._rows: list[dict] = []
+        self.repo_id, self.api, self.instance = repo_id, api, instance
+        self.path_in_repo = self._path(REVIEWS_DIR)
+        self._rows: dict[str, list[dict]] = {kind: [] for kind in self.COLUMNS}
         self._lock = threading.Lock()
+
+    def _path(self, kind: str) -> str:
+        return f"{kind}/{self.instance}.jsonl"
 
     @classmethod
     def from_env(cls) -> ReviewBackup | None:
@@ -203,30 +219,32 @@ class ReviewBackup:
             return None
         return cls(repo_id, os.environ.get("OPTIFIT_INSTANCE", "local"))
 
-    def _download_all(self) -> list[dict]:
-        rows = []
-        files = [f for f in self.api.list_repo_files(self.repo_id, repo_type="dataset")
-                 if f.startswith(REVIEWS_DIR + "/") and f.endswith(".jsonl")]
-        for name in files:
+    def _download_all(self) -> dict[str, list[dict]]:
+        out: dict[str, list[dict]] = {kind: [] for kind in self.COLUMNS}
+        for name in self.api.list_repo_files(self.repo_id, repo_type="dataset"):
+            kind = name.split("/", 1)[0]
+            if kind not in out or not name.endswith(".jsonl"):
+                continue
             local = self.api.hf_hub_download(self.repo_id, name, repo_type="dataset")
             lines = Path(local).read_text(encoding="utf-8").splitlines()
             batch = [json.loads(line) for line in lines if line.strip()]
-            if name == self.path_in_repo:
-                self._rows = list(batch)
-            rows += batch
-        return rows
+            if name == self._path(kind):
+                self._rows[kind] = list(batch)
+            out[kind] += batch
+        return out
 
     def restore(self, db_path: Path) -> int:
-        """Insert the backed-up reviews that the database does not have yet."""
+        """Insert the backed-up accounts and reviews that the database does not have yet."""
         try:
-            rows = self._download_all()
+            backed_up = self._download_all()
         except Exception as exc:  # no network, no repo yet ...
             log.warning("Could not read the review backup (%s).", exc)
             return 0
         added = 0
         cols = ", ".join(REVIEW_COLUMNS)
         with sqlite3.connect(db_path) as conn:
-            for r in rows:
+            users = restore_users(conn, backed_up[ACCOUNTS_DIR])
+            for r in backed_up[REVIEWS_DIR]:
                 values = [r.get(c) for c in REVIEW_COLUMNS]
                 same = conn.execute(
                     f"SELECT 1 FROM {REVIEWS_TABLE} WHERE is_sample = 0 AND product_id = ? "
@@ -241,29 +259,37 @@ class ReviewBackup:
                              f"VALUES ({', '.join('?' for _ in REVIEW_COLUMNS)}, 0)", values)
                 added += 1
         conn.close()
-        if added:
-            log.info("Restored %d posted reviews from %s.", added, self.repo_id)
+        if added or users:
+            log.info("Restored %d accounts and %d posted reviews from %s.", users, added,
+                     self.repo_id)
         return added
 
     def save(self, review: dict, wait: bool = False) -> threading.Thread:
         """Append one review and upload this instance's file in the background."""
+        return self._append(REVIEWS_DIR, review, wait)
+
+    def save_account(self, user: dict, wait: bool = False) -> threading.Thread:
+        """Append one new account (its password hash, never the password)."""
+        return self._append(ACCOUNTS_DIR, user, wait)
+
+    def _append(self, kind: str, row: dict, wait: bool) -> threading.Thread:
         with self._lock:
-            self._rows.append({c: review.get(c) for c in REVIEW_COLUMNS})
-        thread = threading.Thread(target=self._upload, daemon=True)
+            self._rows[kind].append({c: row.get(c) for c in self.COLUMNS[kind]})
+        thread = threading.Thread(target=self._upload, args=(kind,), daemon=True)
         thread.start()
         if wait:
             thread.join()
         return thread
 
-    def _upload(self) -> None:
+    def _upload(self, kind: str = REVIEWS_DIR) -> None:
         with self._lock:
-            data = "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in self._rows)
+            data = "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in self._rows[kind])
             try:
                 self.api.upload_file(path_or_fileobj=data.encode("utf-8"),
-                                     path_in_repo=self.path_in_repo, repo_id=self.repo_id,
-                                     repo_type="dataset", commit_message="Back up a posted review")
+                                     path_in_repo=self._path(kind), repo_id=self.repo_id,
+                                     repo_type="dataset", commit_message=self.MESSAGES[kind])
             except Exception as exc:
-                log.warning("Could not back up the review (%s).", exc)
+                log.warning("Could not back up the %s (%s).", kind, exc)
 
 
 def copy_tree(src: Path, dst: Path) -> None:  # pragma: no cover - small helper for scripts

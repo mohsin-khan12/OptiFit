@@ -8,7 +8,12 @@ Endpoints (all JSON, under ``/api``):
 * ``GET  /api/products/{id}``               one frame with images, colours, rating summary and
                                             review insights (sentiment, themes, praise, complaints)
 * ``GET  /api/products/{id}/reviews``       its reviews, newest first
-* ``POST /api/products/{id}/reviews``       add a review (made searchable at once)
+* ``POST /api/products/{id}/reviews``       add a review as the logged-in user (made
+                                            searchable at once; 401 when logged out)
+* ``POST /api/auth/signup``                 create an account and log in
+* ``POST /api/auth/login``                  log in (429 after five wrong passwords)
+* ``POST /api/auth/logout``                 log out
+* ``GET  /api/auth/me``                     the logged-in user, or null
 * ``GET  /api/products/{id}/review-summary`` one-line Claude summary of its reviews
                                             (only with ANTHROPIC_API_KEY; cached)
 * ``GET  /api/insights/age``                review sentiment and themes per age group, all frames
@@ -22,7 +27,10 @@ Endpoints (all JSON, under ``/api``):
                                             retailers, via Claude web search (cached 4 h)
 
 Favourites need no login: the visitor gets an anonymous random id in the
-``optifit_session`` cookie, and nothing else about them is stored.
+``optifit_session`` cookie, and nothing else about them is stored. Accounts
+(optifit.accounts) hold a username and a scrypt password hash; a login is a
+signed ``optifit_auth`` cookie. Posting a review needs a login, and the review
+is shown under that username.
 
 Images are served from ``/images/<Brand>/<file>`` and resized copies from
 ``/thumbs/<width>/<Brand>/<file>`` (cached as WebP under data/processed). The
@@ -44,6 +52,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from optifit.accounts import AUTH_COOKIE, LOGIN_DAYS, AccountError, Accounts, public
 from optifit.data.clean import is_video
 from optifit.data.link_images import DEFAULT_IMAGES_DIR
 from optifit.data.load_raw import DEFAULT_DB, PROJECT_ROOT
@@ -110,8 +119,18 @@ def session_id(request: Request, response: Response) -> str:
     return sid
 
 
+def current_user(request: Request) -> dict | None:
+    """The logged-in user from the signed ``optifit_auth`` cookie, or None."""
+    return request.app.state.accounts.user_for(request.cookies.get(AUTH_COOKIE))
+
+
+class Credentials(BaseModel):
+    username: str = Field(max_length=60)
+    password: str = Field(max_length=200)
+
+
 class ReviewIn(BaseModel):
-    author: str = Field(min_length=2, max_length=60)
+    author: str | None = Field(default=None, max_length=60)  # ignored: the username is shown
     rating: int = Field(ge=1, le=5)
     title: str | None = Field(default=None, max_length=120)
     body: str | None = Field(default=None, max_length=2000)  # the written review is optional
@@ -131,8 +150,6 @@ class ReviewIn(BaseModel):
     def body_long_enough(self):
         if self.body is not None and len(self.body) < 10:
             raise ValueError("body must be at least 10 characters, or left empty")
-        if self.author is None:
-            raise ValueError("author is required")
         return self
 
 
@@ -159,8 +176,9 @@ def card(row: dict) -> dict:
 def create_app(db_path: Path = DEFAULT_DB, images_dir: Path = DEFAULT_IMAGES_DIR,
                encoder=None, price_client=None, sentiment=None, summary_client=AUTO,
                static_dir: Path = DEFAULT_STATIC, thumbs_dir: Path = DEFAULT_THUMBS,
-               backup=None) -> FastAPI:
-    """The website. ``backup`` (an optifit.hub.ReviewBackup) keeps posted reviews off-disk."""
+               backup=None, secret_key: str | None = None) -> FastAPI:
+    """The website. ``backup`` (an optifit.hub.ReviewBackup) keeps posted reviews and
+    accounts off-disk; ``secret_key`` signs login cookies (default: OPTIFIT_SECRET_KEY)."""
     db_path, images_dir, thumbs_dir = Path(db_path), Path(images_dir), Path(thumbs_dir)
     if encoder is None:
         from optifit.search.encoders import default_encoder
@@ -172,6 +190,7 @@ def create_app(db_path: Path = DEFAULT_DB, images_dir: Path = DEFAULT_IMAGES_DIR
         create_table(conn)
         conn.executescript(FAVORITES_SCHEMA)
     conn.close()
+    accounts = Accounts(db_path, secret_key)
     if backup is not None:  # put back reviews posted before the last restart
         backup.restore(db_path)
 
@@ -207,6 +226,7 @@ def create_app(db_path: Path = DEFAULT_DB, images_dir: Path = DEFAULT_IMAGES_DIR
     app = FastAPI(title="OptiFit API", version="1.0",
                   description="Discover, compare and match optical frames.")
     app.state.engine = engine
+    app.state.accounts = accounts
     prices = PriceChecker(db_path, client=price_client)
     app.state.prices = prices
 
@@ -416,18 +436,21 @@ SELECT * FROM base WHERE pos = 1"""
         return {"items": rows, "count": len(rows)}
 
     @app.post("/api/products/{product_id}/reviews", status_code=201)
-    def add_review(product_id: int, review: ReviewIn):
+    def add_review(product_id: int, review: ReviewIn,
+                   user: Annotated[dict | None, Depends(current_user)]):
+        if user is None:
+            raise HTTPException(401, "Please log in to post a review.")
         conn = db()
         try:
             if not conn.execute("SELECT 1 FROM frames WHERE id = ?", (product_id,)).fetchone():
                 raise HTTPException(404, f"No frame with id {product_id}")
             cur = conn.execute(
                 f"INSERT INTO {REVIEWS_TABLE} (product_id, author, rating, title, body, comfort, "
-                f"sports_use, age_effect, face_width, age_group, created_at, is_sample) "
-                f"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
-                (product_id, review.author, review.rating, review.title, review.body,
+                f"sports_use, age_effect, face_width, age_group, created_at, user_id, is_sample) "
+                f"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
+                (product_id, user["username"], review.rating, review.title, review.body,
                  review.comfort, review.sports_use, review.age_effect, review.face_width,
-                 review.age_group, date.today().isoformat()))
+                 review.age_group, date.today().isoformat(), user["id"]))
             conn.commit()
             row = dict(conn.execute(f"SELECT * FROM {REVIEWS_TABLE} WHERE id = ?",
                                     (cur.lastrowid,)).fetchone())
@@ -500,6 +523,40 @@ SELECT * FROM base WHERE pos = 1"""
             items.append(c)
         return {"query": q, "filters": result.parsed.filters(), "relaxed": result.relaxed,
                 "total": result.total, "items": items}
+
+    # -------------------------------------------------------------- accounts
+    def logged_in(request: Request, response: Response, user: dict) -> dict:
+        secure = request.headers.get("x-forwarded-proto", request.url.scheme) == "https"
+        response.set_cookie(AUTH_COOKIE, accounts.token(user), max_age=LOGIN_DAYS * 24 * 3600,
+                            httponly=True, samesite="lax", secure=secure)
+        return {"user": public(user)}
+
+    @app.post("/api/auth/signup", status_code=201)
+    def sign_up(body: Credentials, request: Request, response: Response):
+        try:
+            user = accounts.sign_up(body.username, body.password)
+        except AccountError as e:
+            raise HTTPException(e.status, str(e)) from None
+        if backup is not None:
+            backup.save_account(user)
+        return logged_in(request, response, user)
+
+    @app.post("/api/auth/login")
+    def log_in(body: Credentials, request: Request, response: Response):
+        try:
+            user = accounts.log_in(body.username, body.password)
+        except AccountError as e:
+            raise HTTPException(e.status, str(e)) from None
+        return logged_in(request, response, user)
+
+    @app.post("/api/auth/logout")
+    def log_out(response: Response):
+        response.delete_cookie(AUTH_COOKIE, httponly=True, samesite="lax")
+        return {"user": None}
+
+    @app.get("/api/auth/me")
+    def me(user: Annotated[dict | None, Depends(current_user)]):
+        return {"user": public(user) if user else None}
 
     # ------------------------------------------------------------- favorites
     def saved(sid: str) -> dict:

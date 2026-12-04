@@ -1,5 +1,7 @@
 """API tests: catalogue, product page, reviews, compare, search and images."""
 
+from tests.conftest import sign_up
+
 
 def test_health(client):
     body = client.get("/api/health").json()
@@ -49,7 +51,8 @@ def test_product_detail(client):
 
 def test_post_review_and_read_back(client):
     before = client.get("/api/products/3").json()["rating"]["count"]
-    new = {"author": "Test User", "rating": 5, "title": "Great",
+    user = sign_up(client, "Test_User")
+    new = {"author": "Someone Else", "rating": 5, "title": "Great",
            "body": "Featherweight and the zebrawood temples are gorgeous.", "face_width": "Narrow",
            "comfort": 5, "sports_use": 2, "age_effect": "Younger", "age_group": "30-40"}
     r = client.post("/api/products/3/reviews", json=new)
@@ -58,6 +61,8 @@ def test_post_review_and_read_back(client):
     assert created["is_sample"] is False and created["product_id"] == 3
     assert (created["comfort"], created["sports_use"], created["age_effect"]) == (5, 2, "Younger")
     assert created["age_group"] == "30-40"
+    # the review is shown under the account's username, whatever "author" says
+    assert created["author"] == "Test_User" and created["user_id"] == user["id"]
     reviews = client.get("/api/products/3/reviews").json()["items"]
     assert reviews[0]["id"] == created["id"]
     assert client.get("/api/products/3").json()["rating"]["count"] == before + 1
@@ -66,7 +71,16 @@ def test_post_review_and_read_back(client):
     assert top["id"] == 3
 
 
+def test_post_review_needs_a_login(client):
+    ok = {"rating": 4, "comfort": 4, "age_group": "70+"}
+    r = client.post("/api/products/3/reviews", json=ok)
+    assert r.status_code == 401 and "log in" in r.json()["detail"]
+    client.cookies.set("optifit_auth", "0" * 32 + ".99999999999.forged")
+    assert client.post("/api/products/3/reviews", json=ok).status_code == 401
+
+
 def test_post_review_validation(client):
+    sign_up(client)
     bad = {"author": "A", "rating": 9, "body": "short", "comfort": 4}
     assert client.post("/api/products/3/reviews", json=bad).status_code == 422
     ok = {"author": "Sam", "rating": 4, "body": "Nice frames overall.", "comfort": 4, "age_group": "70+"}
@@ -79,6 +93,7 @@ def test_post_review_validation(client):
 
 def test_structured_review_without_text(client):
     """The written part is optional; the ratings alone make a review."""
+    sign_up(client, "Runner")
     r = client.post("/api/products/7/reviews",
                     json={"author": "Runner", "rating": 5, "comfort": 5, "sports_use": 5,
                           "age_effect": "No change", "age_group": "20-30", "body": "   "})

@@ -23,6 +23,11 @@ services:
         sync: false
       - key: OPTIFIT_INSTANCE
         value: render
+      # Signs the login cookies. Render makes a random value once and keeps it,
+      # so a restart does not log anybody out. Accounts are backed up to
+      # accounts/render.jsonl in the dataset (password hashes only).
+      - key: OPTIFIT_SECRET_KEY
+        generateValue: true
       # 512 MB RAM on the free plan: the word-list sentiment for new reviews
       # (the RoBERTa insights of the sample reviews are already in the database).
       - key: OPTIFIT_SENTIMENT

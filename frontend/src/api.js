@@ -27,6 +27,9 @@ async function request(path, options) {
   return res.json();
 }
 
+const post = (path, body) =>
+  request(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
 export const api = {
   facets: () => request("/api/facets"),
   products: (params) => request(`/api/products${toQuery(params)}`),
@@ -41,6 +44,10 @@ export const api = {
   reviewSummary: (id) => request(`/api/products/${id}/review-summary`),
   compare: (ids) => request(`/api/compare${toQuery({ ids })}`),
   search: (params) => request(`/api/search${toQuery(params)}`),
+  me: () => request("/api/auth/me"),
+  login: (username, password) => post("/api/auth/login", { username, password }),
+  signup: (username, password) => post("/api/auth/signup", { username, password }),
+  logout: () => request("/api/auth/logout", { method: "POST" }),
   favorites: () => request("/api/favorites"),
   save: (id) => request(`/api/favorites/${id}`, { method: "PUT" }),
   unsave: (id) => request(`/api/favorites/${id}`, { method: "DELETE" }),

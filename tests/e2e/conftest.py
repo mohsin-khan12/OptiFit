@@ -66,7 +66,7 @@ def site(tmp_path_factory):
     prices = FakePrices()
     app = create_app(db_path=db, images_dir=images, encoder=HashingEncoder(),
                      sentiment=LexiconSentiment(), summary_client=None, price_client=prices,
-                     static_dir=DIST, thumbs_dir=root / "thumbs")
+                     static_dir=DIST, thumbs_dir=root / "thumbs", secret_key="e2e")
     port = _free_port()
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
     thread = threading.Thread(target=server.run, daemon=True)
