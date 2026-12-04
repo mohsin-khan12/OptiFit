@@ -8,6 +8,7 @@ from pathlib import Path
 from PIL import Image
 
 from optifit.hub import ReviewBackup, export_db, export_images, fetch, webp_name
+from tests.conftest import PASSWORD, sign_up
 
 REVIEW = {"author": "Sam", "rating": 4, "title": "Light", "body": "Very light, fits well.",
           "comfort": 5, "age_group": "20-30", "age_effect": "Younger"}
@@ -72,6 +73,7 @@ def test_fetch_does_nothing_without_a_repo(tmp_path, monkeypatch):
 def test_posted_review_is_backed_up_and_restored(client, db, tmp_path):
     hub = FakeHub(tmp_path)
     backup = ReviewBackup("me/optifit-data", "render", api=hub)
+    sign_up(client, "Sam")
     row = client.post("/api/products/1/reviews", json=REVIEW).json()
     backup.save(row, wait=True)
     assert "reviews/render.jsonl" in hub.files
@@ -104,6 +106,7 @@ def test_app_backs_up_reviews_when_configured(db, images, tmp_path):
                      static_dir=tmp_path / "no-dist", thumbs_dir=tmp_path / "thumbs",
                      backup=backup)
     with TestClient(app) as c:
+        sign_up(c, "Sam")
         assert c.post("/api/products/1/reviews", json=REVIEW).status_code == 201
     for _ in range(100):
         if "reviews/space.jsonl" in hub.files:
@@ -111,3 +114,53 @@ def test_app_backs_up_reviews_when_configured(db, images, tmp_path):
         import time
         time.sleep(0.02)
     assert b'"author": "Sam"' in hub.files["reviews/space.jsonl"]
+
+
+def test_accounts_are_backed_up_and_restored(db, images, tmp_path):
+    """A wiped disk loses the users table; the next start-up puts the accounts back."""
+    from fastapi.testclient import TestClient
+
+    from optifit.api.app import create_app
+    from optifit.insights import LexiconSentiment
+    from optifit.search.encoders import HashingEncoder
+
+    hub = FakeHub(tmp_path)
+
+    def start():
+        app = create_app(db_path=db, images_dir=images, encoder=HashingEncoder(),
+                         sentiment=LexiconSentiment(), summary_client=None,
+                         static_dir=tmp_path / "no-dist", thumbs_dir=tmp_path / "thumbs",
+                         backup=ReviewBackup("me/optifit-data", "render", api=hub),
+                         secret_key="same-key")
+        return TestClient(app)
+
+    with start() as c:
+        user = sign_up(c, "Mittens")
+        cookie = c.cookies.get("optifit_auth")
+    import time
+    for _ in range(100):
+        if "accounts/render.jsonl" in hub.files:
+            break
+        time.sleep(0.02)
+    saved = hub.files["accounts/render.jsonl"]
+    assert b'"username": "Mittens"' in saved and PASSWORD.encode() not in saved
+    assert b"scrypt$" in saved
+
+    with sqlite3.connect(db) as conn:  # the restart wipes the disk
+        conn.execute("DELETE FROM users")
+    conn.close()
+    with start() as c:
+        # the old login cookie still works, and so does the password
+        c.cookies.set("optifit_auth", cookie)
+        assert c.get("/api/auth/me").json()["user"]["id"] == user["id"]
+        c.cookies.clear()
+        r = c.post("/api/auth/login", json={"username": "mittens", "password": PASSWORD})
+        assert r.status_code == 200 and r.json()["user"]["username"] == "Mittens"
+
+
+def test_export_db_drops_accounts(client, db, tmp_path):
+    sign_up(client, "Private")
+    export_db(db, tmp_path / "hub.db")
+    out = sqlite3.connect(tmp_path / "hub.db")
+    assert out.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0
+    out.close()

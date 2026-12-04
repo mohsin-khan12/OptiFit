@@ -276,6 +276,9 @@ def create_table(conn: sqlite3.Connection) -> None:
     if "age_group" not in {r[1] for r in conn.execute(f"PRAGMA table_info({REVIEWS_TABLE})")}:
         conn.execute(f"ALTER TABLE {REVIEWS_TABLE} ADD COLUMN age_group TEXT "
                      f"CHECK (age_group IN ({_AGE_CHECK}) OR age_group IS NULL)")
+    if "user_id" not in {r[1] for r in conn.execute(f"PRAGMA table_info({REVIEWS_TABLE})")}:
+        # the account (optifit.accounts) that posted it; empty for sample reviews
+        conn.execute(f"ALTER TABLE {REVIEWS_TABLE} ADD COLUMN user_id TEXT")
     fill_sample_age_groups(conn)
 
 

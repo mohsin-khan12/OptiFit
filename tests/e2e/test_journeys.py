@@ -47,17 +47,63 @@ def test_product_page_details_and_insights(page: Page):
     expect(page.locator(".byage")).to_contain_text("By age group")
 
 
+def _sign_up(page: Page, username: str, next_path: str = "/"):
+    page.goto(f"/login?next={next_path}")
+    page.get_by_role("button", name="Yes, I'm friendly").click()
+    page.get_by_role("tab", name="Sign up").click()
+    page.get_by_label("Username").fill(username)
+    page.get_by_label("Password").fill("purrfect-glasses")
+    page.get_by_role("button", name="Create account").click()
+    expect(page.locator(".nav")).to_contain_text(f"Hi, {username}")
+
+
+def test_login_page_kitten_asks_first(page: Page):
+    page.goto("/login")
+    expect(page.locator(".bubble")).to_have_text("Are you friendly?")
+    expect(page.get_by_label("Password")).to_have_count(0)
+    # "No": a refusal, still no fields
+    page.get_by_role("button", name="No", exact=True).click()
+    expect(page.locator(".bubble")).to_contain_text("no password")
+    expect(page.locator(".login-cat svg.kitten")).to_have_class(re.compile("mood-no"))
+    expect(page.get_by_label("Password")).to_have_count(0)
+    # changing their mind brings the form; the kitten covers its eyes for the password
+    page.get_by_role("button", name="Okay, I'm friendly").click()
+    page.get_by_label("Password").click()
+    expect(page.locator(".login-cat svg.kitten")).to_have_class(re.compile("mood-shy"))
+    # a wrong login is refused
+    page.get_by_label("Username").fill("nobody-here")
+    page.get_by_label("Password").fill("wrong password")
+    page.get_by_role("button", name="Log in", exact=True).click()
+    expect(page.get_by_role("alert")).to_contain_text("do not match")
+
+
+def test_sign_up_log_out_and_log_in(page: Page):
+    _sign_up(page, "Mittens", "/frames")
+    expect(page).to_have_url(re.compile(r"/frames$"))
+    page.get_by_role("button", name="Log out").click()
+    expect(page.get_by_role("link", name="Log in")).to_be_visible()
+    page.get_by_role("link", name="Log in").click()
+    page.get_by_role("button", name="Yes, I'm friendly").click()
+    page.get_by_label("Username").fill("mittens")
+    page.get_by_label("Password").fill("purrfect-glasses")
+    page.get_by_role("button", name="Log in", exact=True).click()
+    expect(page.locator(".nav")).to_contain_text("Hi, Mittens")
+
+
 def test_post_structured_review_with_age_group_and_slider(page: Page):
     page.goto("/frames/3")
+    # logged out: no form, a link to log in instead
+    expect(page.locator("#write-review")).to_contain_text("Log in or sign up")
+    _sign_up(page, "E2E_Tester", "/frames/3")
     form = page.locator("form#write-review")
+    expect(form).to_contain_text("Posting as E2E_Tester")
     form.get_by_role("radio", name="Overall: 5 of 5").click()
     form.get_by_role("radio", name="Comfort: 4 of 5").click()
     # posting without an age group is refused in the page
-    form.get_by_label("Your name").fill("E2E Tester")
     form.get_by_role("button", name="Post review").click()
     age = form.get_by_label("Your age group")
     assert age.evaluate("el => !el.validity.valid")  # the browser stops the post
-    expect(page.locator("article.rv").first).not_to_contain_text("E2E Tester")
+    expect(page.locator("article.rv").first).not_to_contain_text("E2E_Tester")
     form.get_by_label("Your age group").select_option("30-40")
     slider = form.get_by_role("slider")
     slider.focus()
@@ -67,7 +113,7 @@ def test_post_structured_review_with_age_group_and_slider(page: Page):
     form.get_by_role("button", name="Post review").click()
     expect(form.get_by_role("status")).to_contain_text("Thanks")
     first = page.locator("article.rv").first
-    expect(first).to_contain_text("E2E Tester")
+    expect(first).to_contain_text("E2E_Tester")
     expect(first).to_contain_text("aged 30–40")
     expect(first).to_contain_text("Looks older")
 

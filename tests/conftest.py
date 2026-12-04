@@ -101,6 +101,16 @@ def client(db, images, tmp_path):
     app = create_app(db_path=db, images_dir=images, encoder=HashingEncoder(),
                      sentiment=LexiconSentiment(), summary_client=None,
                      static_dir=tmp_path / "no-dist",
-                     thumbs_dir=tmp_path / "thumbs")
+                     thumbs_dir=tmp_path / "thumbs", secret_key="test-secret")
     with TestClient(app) as c:
         yield c
+
+
+PASSWORD = "correct horse battery"
+
+
+def sign_up(client, username="Sam", password=PASSWORD):
+    """Create an account and log the client in (posting a review needs a login)."""
+    r = client.post("/api/auth/signup", json={"username": username, "password": password})
+    assert r.status_code == 201, r.text
+    return r.json()["user"]

@@ -9,6 +9,9 @@ import SearchPage from "./pages/SearchPage.jsx";
 import Product from "./pages/Product.jsx";
 import Compare from "./pages/Compare.jsx";
 import Saved from "./pages/Saved.jsx";
+import Login from "./pages/Login.jsx";
+import { useAuth } from "./auth.jsx";
+import { KittenMark } from "./components/Kitten.jsx";
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -21,13 +24,15 @@ function ScrollToTop() {
 export default function App() {
   const { items } = useCompare();
   const saved = useFavorites();
+  const { user, logout } = useAuth();
+  const { pathname } = useLocation();
   return (
     <>
       <ScrollToTop />
       <a className="skip" href="#main">Skip to content</a>
       <header className="nav">
         <div className="wrap nav-in">
-          <Link to="/" className="logo">OptiFit</Link>
+          <Link to="/" className="logo"><KittenMark size={36} />OptiFit</Link>
           <nav aria-label="Main">
             <NavLink to="/frames">Frames</NavLink>
             <NavLink to="/search">Search</NavLink>
@@ -39,6 +44,16 @@ export default function App() {
             </NavLink>
           </nav>
           <span className="tag">Discover. Compare. Match.</span>
+          <span className="who">
+            {user ? (
+              <>
+                <span className="mute small">Hi, <b className="ink">{user.username}</b></span>
+                <button className="linkish small" onClick={logout}>Log out</button>
+              </>
+            ) : pathname !== "/login" ? (
+              <Link className="btn s login-btn" to={`/login?next=${encodeURIComponent(pathname)}`}>Log in</Link>
+            ) : null}
+          </span>
         </div>
       </header>
       <main id="main">
@@ -49,6 +64,7 @@ export default function App() {
           <Route path="/search" element={<SearchPage />} />
           <Route path="/compare" element={<Compare />} />
           <Route path="/saved" element={<Saved />} />
+          <Route path="/login" element={<Login />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
