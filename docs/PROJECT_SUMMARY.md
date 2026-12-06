@@ -84,7 +84,7 @@ Catalogue: met and exceeded. Search beats keyword search: met. A correct frame i
 
 ### 4.1 Repository
 
-https://github.com/mohsin-khan12/OptiFit, submitted commit `c718bcec073`. Live site: https://optifit-13ho.onrender.com (log in as `demo` / `demo`; the free server sleeps when unused and takes about 3 minutes to wake up). It holds the code (`src/optifit`, `frontend`), tests, evaluation data and results (`data/eval`), Docker and CI files. The README lists every command, the tested setup (Windows and Linux in Docker, Python 3.12, an ordinary laptop CPU, no GPU needed) and how to get the data and models from Hugging Face. The only paid service is an optional Claude API key (price check, review summaries).
+https://github.com/mohsin-khan12/OptiFit, submitted commit `4d9930dedfc`. Live site: https://optifit-13ho.onrender.com (log in as `demo` / `demo`; the free server sleeps when unused and takes about 3 minutes to wake up). It holds the code (`src/optifit`, `frontend`), tests, evaluation data and results (`data/eval`), Docker and CI files. The README lists every command, the tested setup (Windows and Linux in Docker, Python 3.12, an ordinary laptop CPU, no GPU needed) and how to get the data and models from Hugging Face. The only paid service is an optional Claude API key (price check, review summaries).
 
 ### 4.2 Setup
 
