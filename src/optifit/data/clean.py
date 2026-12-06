@@ -328,6 +328,7 @@ def describe(f: dict) -> str:
 
 
 def clean_row(r: dict) -> dict:
+    """One ``products`` row (raw CSV text, original headers) as one ``frames`` row."""
     notes = clean_text(r.get("Fit / Notes"))
     lens, bridge = to_number(r.get("Lens")), to_number(r.get("Bridge"))
     frame_width = 2 * lens + bridge if lens and bridge else None

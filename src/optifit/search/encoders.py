@@ -107,19 +107,28 @@ class OnnxMiniLMEncoder:
         return self._session
 
     def encode(self, texts: list[str], batch_size: int = 64) -> np.ndarray:
+        """One 384-number, length-1 vector per text, as sentence-transformers makes it."""
         session = self.load()
-        out = []
-        for i in range(0, len(texts), batch_size):
-            enc = self._tokenizer.encode_batch(list(texts[i:i + batch_size]))
-            ids = np.array([e.ids for e in enc], dtype=np.int64)
-            mask = np.array([e.attention_mask for e in enc], dtype=np.int64)
+        batches = []
+        for start in range(0, len(texts), batch_size):
+            # 1. Text -> token ids. Shorter texts are padded; attention_mask is 1 for
+            #    real tokens and 0 for padding.
+            encoded = self._tokenizer.encode_batch(list(texts[start:start + batch_size]))
+            ids = np.array([e.ids for e in encoded], dtype=np.int64)
+            mask = np.array([e.attention_mask for e in encoded], dtype=np.int64)
             feed = {"input_ids": ids, "attention_mask": mask,
                     "token_type_ids": np.zeros_like(ids)}
+            # 2. The model gives one vector per token (only the inputs it asks for are sent).
             hidden = session.run(None, {k: v for k, v in feed.items() if k in self._inputs})[0]
-            m = mask[..., None].astype(np.float32)  # mean pooling over real tokens
-            vec = (hidden * m).sum(1) / np.clip(m.sum(1), 1e-9, None)
-            out.append(vec / np.clip(np.linalg.norm(vec, axis=1, keepdims=True), 1e-12, None))
-        return np.vstack(out).astype(np.float32) if out else np.zeros((0, DIM), np.float32)
+            # 3. Mean pooling: average the vectors of the real tokens, ignoring padding.
+            real = mask[..., None].astype(np.float32)
+            vectors = (hidden * real).sum(1) / np.clip(real.sum(1), 1e-9, None)
+            # 4. Scale each vector to length 1, so a dot product is the cosine similarity.
+            lengths = np.clip(np.linalg.norm(vectors, axis=1, keepdims=True), 1e-12, None)
+            batches.append(vectors / lengths)
+        if not batches:
+            return np.zeros((0, DIM), np.float32)
+        return np.vstack(batches).astype(np.float32)
 
 
 def default_encoder():
