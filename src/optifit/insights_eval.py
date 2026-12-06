@@ -9,7 +9,7 @@ rating, drawn at random) labelled by reading the title and text only:
 
 The report gives sentiment accuracy and macro F1 with a confusion matrix,
 next to two baselines (always "positive", and the word list), and theme
-precision / recall / F1. It is written to ``docs/review_insights_eval.md``.
+precision / recall / F1. It is written to ``data/eval/review_insights_eval.md``.
 The reviews are generated sample reviews, so the scores show the pipeline
 works on this kind of text, not how it does on real customer reviews.
 """
@@ -25,7 +25,7 @@ from optifit.insights import (LABELS, THEMES, LexiconSentiment, ThemeTagger, ana
                               default_sentiment)
 
 LABELS_FILE = PROJECT_ROOT / "data" / "eval" / "review_labels.csv"
-REPORT = PROJECT_ROOT / "docs" / "review_insights_eval.md"
+REPORT = PROJECT_ROOT / "data" / "eval" / "review_insights_eval.md"
 
 
 def load_labels(path: Path = LABELS_FILE) -> list[dict]:

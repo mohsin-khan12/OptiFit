@@ -1,0 +1,121 @@
+pid,face,wording,query,wishes,parser_reads_face
+PN01,Narrow,plain,looking for brown frames for a small face,"{""colour_family"": [""Brown""]}",1
+PN02,Narrow,paraphrase,"glasses, my temples are close together",{},0
+PN03,Narrow,plain,glasses less than $500 for my mum for a petite face,"{""gender"": [""Women"", ""Unisex""], ""price_max"": 500}",1
+PN04,Narrow,paraphrase,"I need eyeglasses, my face is on the small side",{},0
+PN05,Narrow,plain,I need frames for a narrow face,{},1
+PN06,Narrow,paraphrase,"looking for plastic glasses for women, I have a slim, small-boned face","{""gender"": [""Women"", ""Unisex""], ""material_family"": [""Plastic""]}",0
+PN07,Narrow,plain,acetate eyeglasses for a narrow face,"{""material_family"": [""Acetate""]}",1
+PN08,Narrow,paraphrase,"looking for frames, my temples are close together",{},0
+PN09,Narrow,plain,looking for eyeglasses for a small face,{},1
+PN10,Narrow,paraphrase,"looking for glasses, most frames slide off, my face is tiny",{},0
+PN11,Narrow,plain,looking for eyeglasses for a narrow face,{},1
+PN12,Narrow,paraphrase,"eyeglasses below $100, I have a slim, small-boned face","{""price_max"": 100}",0
+PN13,Narrow,plain,square frames for a small face,"{""shape"": [""Square""]}",1
+PN14,Narrow,paraphrase,"I need eyeglasses, most frames slide off, my face is tiny",{},0
+PN15,Narrow,plain,looking for hand-polished frames for a narrow face,"{""material_family"": [""Acetate""]}",1
+PN16,Narrow,paraphrase,"hand-polished glasses, my face is on the small side","{""material_family"": [""Acetate""]}",0
+PN17,Narrow,plain,I need metal frames for a petite face,"{""material_family"": [""Metal"", ""Titanium""]}",1
+PN18,Narrow,paraphrase,"looking for acetate eyeglasses, I have a slim, small-boned face","{""material_family"": [""Acetate""]}",0
+PN19,Narrow,plain,looking for black frames under $450 for a petite face,"{""colour_family"": [""Black""], ""price_max"": 450}",1
+PN20,Narrow,paraphrase,"looking for plastic frames, I have a slim, small-boned face","{""material_family"": [""Plastic""]}",0
+PN21,Narrow,plain,softly elliptical glasses for a narrow face,"{""shape"": [""Oval""]}",1
+PN22,Narrow,paraphrase,"I need metal frames, my temples are close together","{""material_family"": [""Metal""]}",0
+PN23,Narrow,plain,looking for brown frames under $250 for a narrow face,"{""colour_family"": [""Brown""], ""price_max"": 250}",1
+PN24,Narrow,paraphrase,"I need glasses, most frames slide off, my face is tiny",{},0
+PN25,Narrow,plain,looking for boxy frames for a petite face,"{""shape"": [""Square"", ""Rectangle""]}",1
+PN26,Narrow,paraphrase,"looking for slate plastic glasses, my temples are close together","{""colour_family"": [""Grey""], ""material_family"": [""Plastic""]}",0
+PN27,Narrow,plain,glasses for my dad for a small face,"{""gender"": [""Men"", ""Unisex""]}",1
+PN28,Narrow,paraphrase,"high-end eyeglasses, my temples are close together","{""price_min"": 420.0}",0
+PN29,Narrow,plain,I need glasses for a narrow face,{},1
+PN30,Narrow,paraphrase,"looking for eyeglasses, barely there on the nose, my face is on the small side","{""weight_class"": [""Light""]}",0
+PN31,Narrow,plain,green glasses for a small face,"{""colour_family"": [""Green""]}",1
+PN32,Narrow,paraphrase,"looking for frames, my face is on the small side",{},0
+PN33,Narrow,plain,I need eyeglasses under $250 for a narrow face,"{""price_max"": 250}",1
+PN34,Narrow,paraphrase,"lightweight eyeglasses, my temples are close together","{""weight_class"": [""Light""]}",0
+PN35,Narrow,plain,I need frames for women for a petite face,"{""gender"": [""Women"", ""Unisex""]}",1
+PN36,Narrow,paraphrase,"looking for plastic eyeglasses, most frames slide off, my face is tiny","{""material_family"": [""Plastic""]}",0
+PN37,Narrow,plain,eyeglasses for a narrow face,{},1
+PN38,Narrow,paraphrase,"looking for premium designer eyeglasses, my face is on the small side","{""price_min"": 420.0}",0
+PN39,Narrow,plain,plastic frames for a petite face,"{""material_family"": [""Plastic""]}",1
+PN40,Narrow,paraphrase,"looking for blue eyeglasses, most frames slide off, my face is tiny","{""colour_family"": [""Blue""]}",0
+PM01,Medium,plain,"I need crimson frames, medium fit","{""colour_family"": [""Red / Pink""]}",1
+PM02,Medium,paraphrase,"I need lightweight eyeglasses, nothing unusual about my face size","{""weight_class"": [""Light""]}",0
+PM03,Medium,plain,"cat-eye glasses, medium fit","{""shape"": [""Cat Eye""]}",1
+PM04,Medium,paraphrase,"I need acetate glasses, nothing unusual about my face size","{""material_family"": [""Acetate""]}",0
+PM05,Medium,plain,"I need blue glasses, medium fit","{""colour_family"": [""Blue""]}",1
+PM06,Medium,paraphrase,"looking for round eyeglasses, regular-sized face","{""shape"": [""Round""]}",0
+PM07,Medium,plain,looking for frames for an average face,{},1
+PM08,Medium,paraphrase,"black eyeglasses, my face is a normal width","{""colour_family"": [""Black""]}",0
+PM09,Medium,plain,eyeglasses for an average face,{},1
+PM10,Medium,paraphrase,"I need rectangular eyeglasses, nothing unusual about my face size","{""shape"": [""Rectangle""]}",0
+PM11,Medium,plain,"hand-polished glasses, medium fit","{""material_family"": [""Acetate""]}",1
+PM12,Medium,paraphrase,"acetate frames, my face is a normal width","{""material_family"": [""Acetate""]}",0
+PM13,Medium,plain,"eyeglasses, medium fit",{},1
+PM14,Medium,paraphrase,"I need plastic eyeglasses, nothing unusual about my face size","{""material_family"": [""Plastic""]}",0
+PM15,Medium,plain,plastic glasses for an average face,"{""material_family"": [""Plastic""]}",1
+PM16,Medium,paraphrase,"looking for eyeglasses, nothing unusual about my face size",{},0
+PM17,Medium,plain,looking for plastic frames under $150 for an average face,"{""material_family"": [""Plastic""], ""price_max"": 150}",1
+PM18,Medium,paraphrase,"tortoise frames below $550, my face is a normal width","{""colour_family"": [""Tortoise""], ""price_max"": 550}",0
+PM19,Medium,plain,"looking for frames for my dad, medium fit","{""gender"": [""Men"", ""Unisex""]}",1
+PM20,Medium,paraphrase,"I need lightweight plastic frames, standard-sized head","{""material_family"": [""Plastic""], ""weight_class"": [""Light""]}",0
+PM21,Medium,plain,"I need square glasses, medium fit","{""shape"": [""Square""]}",1
+PM22,Medium,paraphrase,"I need frames, nothing unusual about my face size",{},0
+PM23,Medium,plain,"I need featherlight round frames, medium fit","{""shape"": [""Round""], ""weight_class"": [""Light""]}",1
+PM24,Medium,paraphrase,"looking for eyeglasses below $300, regular-sized face","{""price_max"": 300}",0
+PM25,Medium,plain,I need men's lightweight glasses for an average face,"{""gender"": [""Men"", ""Unisex""], ""weight_class"": [""Light""]}",1
+PM26,Medium,paraphrase,"looking for metal glasses, regular-sized face","{""material_family"": [""Metal""]}",0
+PM27,Medium,plain,"looking for acetate frames, medium fit","{""material_family"": [""Acetate""]}",1
+PM28,Medium,paraphrase,"I need cheap glasses, standard-sized head","{""price_max"": 190.0}",0
+PM29,Medium,plain,"I need eyeglasses, medium fit",{},1
+PM30,Medium,paraphrase,"frames less than $250, regular-sized face","{""price_max"": 250}",0
+PM31,Medium,plain,"platinum-toned glasses, medium fit","{""colour_family"": [""Silver""]}",1
+PM32,Medium,paraphrase,"I need eyeglasses below $850, regular-sized face","{""price_max"": 850}",0
+PM33,Medium,plain,looking for boxy glasses for an average face,"{""shape"": [""Square"", ""Rectangle""]}",1
+PM34,Medium,paraphrase,"rectangle eyeglasses, nothing unusual about my face size","{""shape"": [""Rectangle""]}",0
+PM35,Medium,plain,I need angular chunky glasses for an average face,"{""shape"": [""Square""]}",1
+PM36,Medium,paraphrase,"featherlight eyeglasses, nothing unusual about my face size","{""weight_class"": [""Light""]}",0
+PM37,Medium,plain,"glasses less than $2550, medium fit","{""price_max"": 2550}",1
+PM38,Medium,paraphrase,"frames, regular-sized face",{},0
+PM39,Medium,plain,I need eyeglasses below $500 for an average face,"{""price_max"": 500}",1
+PM40,Medium,paraphrase,"I need square eyeglasses for my wife, my face is a normal width","{""gender"": [""Women"", ""Unisex""], ""shape"": [""Square""]}",0
+PW01,Wide,plain,I need eyeglasses for my husband for a big head,"{""gender"": [""Men"", ""Unisex""]}",1
+PW02,Wide,paraphrase,"looking for glasses, frames always feel tight on the sides of my head",{},0
+PW03,Wide,plain,looking for acetate glasses for a broad face,"{""material_family"": [""Acetate""]}",1
+PW04,Wide,paraphrase,"I need glasses, standard frames always pinch my temples",{},0
+PW05,Wide,plain,I need glasses for a wide face,{},1
+PW06,Wide,paraphrase,"looking for men's black frames, I need extra-wide frames","{""colour_family"": [""Black""], ""gender"": [""Men"", ""Unisex""]}",0
+PW07,Wide,plain,looking for frames less than $200 for a wide face,"{""price_max"": 200}",1
+PW08,Wide,paraphrase,"looking for frames, standard frames always pinch my temples",{},0
+PW09,Wide,plain,looking for eyeglasses for a wide face,{},1
+PW10,Wide,paraphrase,"I need boxy frames, I need extra-wide frames","{""shape"": [""Square"", ""Rectangle""]}",0
+PW11,Wide,plain,I need aviator frames for a broad face,"{""shape"": [""Aviator""]}",1
+PW12,Wide,paraphrase,"I need clear eyeglasses, I need extra-wide frames","{""colour_family"": [""Clear""]}",0
+PW13,Wide,plain,silver metal frames for a big head,"{""colour_family"": [""Silver""], ""material_family"": [""Metal""]}",1
+PW14,Wide,paraphrase,"looking for frames, frames always feel tight on the sides of my head",{},0
+PW15,Wide,plain,looking for frames for a broad face,{},1
+PW16,Wide,paraphrase,"glasses, my head is quite large",{},0
+PW17,Wide,plain,looking for premium designer eyeglasses for a broad face,"{""price_min"": 420.0}",1
+PW18,Wide,paraphrase,"looking for grey glasses for men, frames always feel tight on the sides of my head","{""colour_family"": [""Grey""], ""gender"": [""Men"", ""Unisex""]}",0
+PW19,Wide,plain,square frames for a broad face,"{""shape"": [""Square""]}",1
+PW20,Wide,paraphrase,"looking for lightweight glasses, my head is quite large","{""weight_class"": [""Light""]}",0
+PW21,Wide,plain,I need eyeglasses for a wide face,{},1
+PW22,Wide,paraphrase,"injection-moulded glasses, I need extra-wide frames","{""material_family"": [""Plastic""]}",0
+PW23,Wide,plain,looking for frames below $400 for a big head,"{""price_max"": 400}",1
+PW24,Wide,paraphrase,"glasses, frames always feel tight on the sides of my head",{},0
+PW25,Wide,plain,I need frames for a big head,{},1
+PW26,Wide,paraphrase,"I need grey frames, I need extra-wide frames","{""colour_family"": [""Grey""]}",0
+PW27,Wide,plain,oblong glasses for a broad face,"{""shape"": [""Rectangle""]}",1
+PW28,Wide,paraphrase,"lightweight ebony eyeglasses, frames always feel tight on the sides of my head","{""colour_family"": [""Black""], ""weight_class"": [""Light""]}",0
+PW29,Wide,plain,looking for clear eyeglasses for a big head,"{""colour_family"": [""Clear""]}",1
+PW30,Wide,paraphrase,"looking for metal eyeglasses below $200, my head is quite large","{""material_family"": [""Metal""], ""price_max"": 200}",0
+PW31,Wide,plain,frames for a wide face,{},1
+PW32,Wide,paraphrase,"looking for eyeglasses, frames always feel tight on the sides of my head",{},0
+PW33,Wide,plain,I need oblong eyeglasses for a broad face,"{""shape"": [""Rectangle""]}",1
+PW34,Wide,paraphrase,"looking for frames, my head is quite large",{},0
+PW35,Wide,plain,looking for cheap glasses for a broad face,"{""price_max"": 190.0}",1
+PW36,Wide,paraphrase,"I need eyeglasses, frames always feel tight on the sides of my head",{},0
+PW37,Wide,plain,frames for a big head,{},1
+PW38,Wide,paraphrase,"looking for lightweight frames, frames always feel tight on the sides of my head","{""weight_class"": [""Light""]}",0
+PW39,Wide,plain,I need rectangular glasses for a big head,"{""shape"": [""Rectangle""]}",1
+PW40,Wide,paraphrase,"I need clear frames, standard frames always pinch my temples","{""colour_family"": [""Clear""]}",0

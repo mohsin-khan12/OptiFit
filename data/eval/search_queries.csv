@@ -1,0 +1,171 @@
+qid,category,query,criteria,n_relevant_frames,n_relevant_models,parser_coverage
+ATT001,attribute,black metal glasses,"{""colour_family"": [""Black""], ""material_family"": [""Metal""]}",72,63,1.0
+ATT002,attribute,need tortoise eyeglasses below $500 for women,"{""colour_family"": [""Tortoise""], ""gender"": [""Women"", ""Unisex""], ""price_max"": 500}",99,92,1.0
+ATT003,attribute,black acetate glasses under $500,"{""colour_family"": [""Black""], ""material_family"": [""Acetate""], ""price_max"": 500}",67,65,1.0
+ATT004,attribute,need Oakley grey optical frames,"{""brand"": [""Oakley""], ""colour_family"": [""Grey""]}",95,76,1.0
+ATT005,attribute,looking for geometric specs below $150,"{""price_max"": 150, ""shape"": [""Irregular""]}",0,0,1.0
+ATT006,attribute,Ray-Ban geometric optical frames,"{""brand"": [""Ray-Ban""], ""shape"": [""Irregular""]}",36,33,1.0
+ATT007,attribute,show me grey rectangle eyeglasses,"{""colour_family"": [""Grey""], ""shape"": [""Rectangle""]}",60,47,1.0
+ATT008,attribute,show me Oakley round optical frames below $200,"{""brand"": [""Oakley""], ""price_max"": 200, ""shape"": [""Round""]}",38,9,1.0
+ATT009,attribute,Ray-Ban square eyeglasses under $200,"{""brand"": [""Ray-Ban""], ""price_max"": 200, ""shape"": [""Square""]}",34,32,1.0
+ATT010,attribute,show me black plastic rectangle optical frames,"{""colour_family"": [""Black""], ""material_family"": [""Plastic""], ""shape"": [""Rectangle""]}",76,43,1.0
+ATT011,attribute,need blue glasses below $200,"{""colour_family"": [""Blue""], ""price_max"": 200}",27,23,1.0
+ATT012,attribute,Tom Ford cat eye optical frames,"{""brand"": [""Tom Ford""], ""shape"": [""Cat Eye""]}",14,7,1.0
+ATT013,attribute,need round optical frames less than $200,"{""price_max"": 200, ""shape"": [""Round""]}",41,11,1.0
+ATT014,attribute,square frames less than $250 for men,"{""gender"": [""Men"", ""Unisex""], ""price_max"": 250, ""shape"": [""Square""]}",182,107,1.0
+ATT015,attribute,looking for silver optical frames below $300,"{""colour_family"": [""Silver""], ""price_max"": 300}",70,57,1.0
+ATT016,attribute,Oakley rectangular specs,"{""brand"": [""Oakley""], ""shape"": [""Rectangle""]}",308,81,1.0
+ATT017,attribute,I want Ray-Ban optical frames under $250,"{""brand"": [""Ray-Ban""], ""price_max"": 250}",216,200,1.0
+ATT018,attribute,need men's rectangle glasses,"{""gender"": [""Men"", ""Unisex""], ""shape"": [""Rectangle""]}",362,129,1.0
+ATT019,attribute,looking for square specs under $350,"{""price_max"": 350, ""shape"": [""Square""]}",266,149,1.0
+ATT020,attribute,I want women's acetate eyeglasses less than $500,"{""gender"": [""Women"", ""Unisex""], ""material_family"": [""Acetate""], ""price_max"": 500}",199,170,1.0
+ATT021,attribute,Oakley plastic frames,"{""brand"": [""Oakley""], ""material_family"": [""Plastic""]}",395,89,1.0
+ATT022,attribute,looking for black specs for men,"{""colour_family"": [""Black""], ""gender"": [""Men"", ""Unisex""]}",350,280,1.0
+ATT023,attribute,need Oakley rectangle frames less than $200,"{""brand"": [""Oakley""], ""price_max"": 200, ""shape"": [""Rectangle""]}",103,21,1.0
+ATT024,attribute,need plastic glasses less than $300,"{""material_family"": [""Plastic""], ""price_max"": 300}",455,152,1.0
+ATT025,attribute,need black specs below $250,"{""colour_family"": [""Black""], ""price_max"": 250}",202,146,1.0
+ATT026,attribute,black acetate specs,"{""colour_family"": [""Black""], ""material_family"": [""Acetate""]}",99,94,1.0
+ATT027,attribute,show me acetate eyeglasses less than $400,"{""material_family"": [""Acetate""], ""price_max"": 400}",136,124,1.0
+ATT028,attribute,looking for Oakley eyeglasses less than $300,"{""brand"": [""Oakley""], ""price_max"": 300}",478,112,1.0
+ATT029,attribute,I want brown square glasses,"{""colour_family"": [""Brown""], ""shape"": [""Square""]}",21,19,1.0
+ATT030,attribute,blue rectangle glasses under $350,"{""colour_family"": [""Blue""], ""price_max"": 350, ""shape"": [""Rectangle""]}",36,33,1.0
+ATT031,attribute,show me Ray-Ban metal glasses,"{""brand"": [""Ray-Ban""], ""material_family"": [""Metal""]}",92,88,1.0
+ATT032,attribute,I want women's eyeglasses less than $550,"{""gender"": [""Women"", ""Unisex""], ""price_max"": 550}",597,416,1.0
+ATT033,attribute,I want Oliver Peoples specs below $500,"{""brand"": [""Oliver Peoples""], ""price_max"": 500}",107,107,1.0
+ATT034,attribute,I want black eyeglasses under $450,"{""colour_family"": [""Black""], ""price_max"": 450}",309,240,1.0
+ATT035,attribute,looking for rectangular eyeglasses under $250,"{""price_max"": 250, ""shape"": [""Rectangle""]}",213,68,1.0
+ATT036,attribute,metal aviator glasses,"{""material_family"": [""Metal""], ""shape"": [""Aviator""]}",7,6,1.0
+ATT037,attribute,I want Tom Ford acetate specs under $500,"{""brand"": [""Tom Ford""], ""material_family"": [""Acetate""], ""price_max"": 500}",54,30,1.0
+ATT038,attribute,need Oakley green plastic frames,"{""brand"": [""Oakley""], ""colour_family"": [""Green""], ""material_family"": [""Plastic""]}",21,21,1.0
+ATT039,attribute,looking for silver metal eyeglasses,"{""colour_family"": [""Silver""], ""material_family"": [""Metal"", ""Titanium""]}",100,82,1.0
+ATT040,attribute,need acetate optical frames less than $500,"{""material_family"": [""Acetate""], ""price_max"": 500}",270,234,1.0
+PAR001,paraphrase,show me budget jet injection-moulded specs,"{""colour_family"": [""Black""], ""material_family"": [""Plastic""], ""price_max"": 190.0}",59,32,0.0
+PAR002,paraphrase,"need injection-moulded boxy specs, so light I forget I'm wearing them","{""material_family"": [""Plastic""], ""shape"": [""Square"", ""Rectangle""], ""weight_class"": [""Light""]}",322,83,0.0
+PAR003,paraphrase,"affordable glasses, so light I forget I'm wearing them","{""price_max"": 190.0, ""weight_class"": [""Light""]}",152,34,0.0
+PAR004,paraphrase,"need oblong glasses, so light I forget I'm wearing them","{""shape"": [""Rectangle""], ""weight_class"": [""Light""]}",233,67,0.0
+PAR005,paraphrase,high-end khaki optical frames,"{""colour_family"": [""Green""], ""price_min"": 420.0}",15,15,0.0
+PAR006,paraphrase,show me budget oblong frames,"{""price_max"": 190.0, ""shape"": [""Rectangle""]}",112,30,0.0
+PAR007,paraphrase,luxury Top Gun style glasses,"{""price_min"": 420.0, ""shape"": [""Aviator""]}",25,16,0.0
+PAR008,paraphrase,"looking for injection-moulded specs, so light I forget I'm wearing them","{""material_family"": [""Plastic""], ""weight_class"": [""Light""]}",419,111,0.0
+PAR009,paraphrase,need hand-polished glasses for office screen time,"{""activities"": [""Screen work""], ""material_family"": [""Acetate""]}",100,54,0.0
+PAR010,paraphrase,looking for jet boxy glasses,"{""colour_family"": [""Black""], ""shape"": [""Square"", ""Rectangle""]}",279,217,0.0
+PAR011,paraphrase,I want ebony angular chunky frames,"{""colour_family"": [""Black""], ""shape"": [""Square""]}",131,111,0.0
+PAR012,paraphrase,"need platinum-toned angular chunky optical frames, so light I forget I'm wearing them","{""colour_family"": [""Silver""], ""shape"": [""Square""], ""weight_class"": [""Light""]}",13,11,0.0
+PAR013,paraphrase,featherlight frames for the gym,"{""activities"": [""Sport""], ""weight_class"": [""Light""]}",111,26,0.0
+PAR014,paraphrase,need cellulose teardrop eyeglasses,"{""material_family"": [""Acetate""], ""shape"": [""Aviator""]}",13,8,0.0
+PAR015,paraphrase,need polymer oblong specs,"{""material_family"": [""Acetate"", ""Plastic""], ""shape"": [""Rectangle""]}",233,77,0.0
+PAR016,paraphrase,I want cheap jet optical frames,"{""colour_family"": [""Black""], ""price_max"": 190.0}",80,53,0.0
+PAR017,paraphrase,"I want see-through eyeglasses, so light I forget I'm wearing them","{""colour_family"": [""Clear""], ""weight_class"": [""Light""]}",98,54,0.0
+PAR018,paraphrase,looking for featherlight oblong specs,"{""shape"": [""Rectangle""], ""weight_class"": [""Light""]}",233,67,0.0
+PAR019,paraphrase,need onyx injection-moulded frames,"{""colour_family"": [""Black""], ""material_family"": [""Plastic""]}",180,122,0.0
+PAR020,paraphrase,need glasses for my mum for office screen time,"{""activities"": [""Screen work""], ""gender"": [""Women"", ""Unisex""]}",111,60,0.0
+PAR021,paraphrase,looking for featherlight angular chunky specs,"{""shape"": [""Square""], ""weight_class"": [""Light""]}",160,53,0.0
+PAR022,paraphrase,affordable masculine platinum-toned frames,"{""colour_family"": [""Silver""], ""gender"": [""Men"", ""Unisex""], ""price_max"": 190.0}",18,16,0.0
+PAR023,paraphrase,cellulose frames for my husband,"{""gender"": [""Men"", ""Unisex""], ""material_family"": [""Acetate""]}",218,186,0.0
+PAR024,paraphrase,need premium designer pewter specs,"{""colour_family"": [""Silver""], ""price_min"": 420.0}",28,26,0.0
+PAR025,paraphrase,I want injection-moulded boxy optical frames for golf,"{""activities"": [""Sport""], ""material_family"": [""Plastic""], ""shape"": [""Square"", ""Rectangle""]}",78,20,0.0
+PAR026,paraphrase,"slim horizontal eyeglasses, so light I forget I'm wearing them","{""shape"": [""Rectangle""], ""weight_class"": [""Light""]}",233,67,0.0
+PAR027,paraphrase,show me budget cellulose eyeglasses,"{""material_family"": [""Acetate""], ""price_max"": 190.0}",21,19,0.0
+PAR028,paraphrase,platinum-toned oblong frames,"{""colour_family"": [""Silver""], ""shape"": [""Rectangle""]}",50,36,0.0
+PAR029,paraphrase,show me masculine polymer glasses,"{""gender"": [""Men"", ""Unisex""], ""material_family"": [""Acetate"", ""Plastic""]}",643,343,0.0
+PAR030,paraphrase,high-end glasses for my mum,"{""gender"": [""Women"", ""Unisex""], ""price_min"": 420.0}",251,192,0.0
+PAR031,paraphrase,I want brass-toned metallic specs,"{""colour_family"": [""Gold""], ""material_family"": [""Metal""]}",63,62,0.0
+PAR032,paraphrase,masculine injection-moulded specs,"{""gender"": [""Men"", ""Unisex""], ""material_family"": [""Plastic""]}",425,157,0.0
+PAR033,paraphrase,cheap specs for my wife,"{""gender"": [""Women"", ""Unisex""], ""price_max"": 190.0}",89,69,0.0
+PAR034,paraphrase,I want crimson slim horizontal frames,"{""colour_family"": [""Red / Pink""], ""shape"": [""Rectangle""]}",9,9,0.0
+PAR035,paraphrase,feminine winged vintage optical frames,"{""gender"": [""Women"", ""Unisex""], ""shape"": [""Cat Eye""]}",19,12,0.0
+PAR036,paraphrase,"show me O-shaped glasses, so light I forget I'm wearing them","{""shape"": [""Round"", ""Panto""], ""weight_class"": [""Light""]}",98,23,0.0
+PAR037,paraphrase,feminine hand-polished eyeglasses,"{""gender"": [""Women"", ""Unisex""], ""material_family"": [""Acetate""]}",251,204,0.0
+PAR038,paraphrase,high-end jet optical frames,"{""colour_family"": [""Black""], ""price_min"": 420.0}",114,108,0.0
+PAR039,paraphrase,I want jet cellulose eyeglasses,"{""colour_family"": [""Black""], ""material_family"": [""Acetate""]}",99,94,0.0
+PAR040,paraphrase,affordable ebony glasses,"{""colour_family"": [""Black""], ""price_max"": 190.0}",80,53,0.0
+FIT001,fit,"rectangular optical frames, my temples are close together","{""fit"": [""Narrow""], ""shape"": [""Rectangle""]}",188,75,0.5
+FIT002,fit,"lightweight glasses, medium fit","{""fit"": [""Medium""], ""weight_class"": [""Light""]}",324,94,1.0
+FIT003,fit,"I want eyeglasses, I have a slim, small-boned face","{""fit"": [""Narrow""]}",552,364,0.0
+FIT004,fit,"men's optical frames, most frames slide off, my face is tiny","{""fit"": [""Narrow""], ""gender"": [""Men"", ""Unisex""]}",438,279,0.5
+FIT005,fit,"O-shaped frames, medium fit","{""fit"": [""Medium""], ""shape"": [""Round"", ""Panto""]}",96,30,0.5
+FIT006,fit,"eyeglasses, barely there on the nose, standard-sized head","{""fit"": [""Medium""], ""weight_class"": [""Light""]}",324,94,0.0
+FIT007,fit,"need men's frames, adjustable nose pads","{""gender"": [""Men"", ""Unisex""], ""nose_pad"": [""Adjustable nose pads""]}",145,44,0.5
+FIT008,fit,"need frames with nose pads I can adjust, my temples are close together","{""fit"": [""Narrow""], ""nose_pad"": [""Adjustable nose pads""]}",142,43,0.0
+FIT009,fit,show me eyeglasses for a small face,"{""fit"": [""Narrow""]}",552,364,1.0
+FIT010,fit,looking for men's optical frames for an average face,"{""fit"": [""Medium""], ""gender"": [""Men"", ""Unisex""]}",461,236,1.0
+FIT011,fit,"need glasses, my temples are close together","{""fit"": [""Narrow""]}",552,364,0.0
+FIT012,fit,optical frames with nose pads I can adjust,"{""nose_pad"": [""Adjustable nose pads""]}",165,48,0.0
+FIT013,fit,"specs for men, medium fit","{""fit"": [""Medium""], ""gender"": [""Men"", ""Unisex""]}",461,236,1.0
+FIT014,fit,"I want slim horizontal specs, medium fit","{""fit"": [""Medium""], ""shape"": [""Rectangle""]}",158,57,0.5
+FIT015,fit,"boxy glasses, my temples are close together","{""fit"": [""Narrow""], ""shape"": [""Square"", ""Rectangle""]}",300,152,0.0
+FIT016,fit,"I want glasses, glasses keep sliding down my low bridge","{""nose_pad"": [""Low bridge fit""]}",111,26,0.0
+FIT017,fit,"need masculine optical frames, standard-sized head","{""fit"": [""Medium""], ""gender"": [""Men"", ""Unisex""]}",461,236,0.0
+FIT018,fit,show me eyeglasses for a petite face,"{""fit"": [""Narrow""]}",552,364,1.0
+FIT019,fit,"glasses for a small face, barely there on the nose","{""fit"": [""Narrow""], ""weight_class"": [""Light""]}",153,74,0.5
+FIT020,fit,"show me specs, my face is a normal width","{""fit"": [""Medium""]}",568,284,0.0
+FIT021,fit,I want glasses for a prominent nose bridge,"{""nose_pad"": [""High bridge fit""]}",144,33,0.0
+FIT022,fit,"I want featherlight eyeglasses, my temples are close together","{""fit"": [""Narrow""], ""weight_class"": [""Light""]}",153,74,0.0
+FIT023,fit,specs for an average face,"{""fit"": [""Medium""]}",568,284,1.0
+FIT024,fit,"eyeglasses, high nose bridge","{""nose_pad"": [""High bridge fit""]}",144,33,0.0
+FIT025,fit,looking for specs for a narrow face,"{""fit"": [""Narrow""]}",552,364,1.0
+FIT026,fit,"looking for frames, my face is on the small side","{""fit"": [""Narrow""]}",552,364,0.0
+FIT027,fit,"need rectangle optical frames, my head is quite large","{""fit"": [""Wide""], ""shape"": [""Rectangle""]}",37,14,0.5
+FIT028,fit,"slim horizontal glasses, high nose bridge","{""nose_pad"": [""High bridge fit""], ""shape"": [""Rectangle""]}",54,11,0.0
+FIT029,fit,optical frames for a broad face,"{""fit"": [""Wide""]}",110,64,1.0
+FIT030,fit,men's eyeglasses with nose pads I can adjust,"{""gender"": [""Men"", ""Unisex""], ""nose_pad"": [""Adjustable nose pads""]}",145,44,0.5
+FIT031,fit,"show me glasses for men, frames always feel tight on the sides of my head","{""fit"": [""Wide""], ""gender"": [""Men"", ""Unisex""]}",97,54,0.5
+FIT032,fit,I want angular chunky frames for an average face,"{""fit"": [""Medium""], ""shape"": [""Square""]}",204,106,0.5
+FIT033,fit,"show me optical frames, so light I forget I'm wearing them, medium fit","{""fit"": [""Medium""], ""weight_class"": [""Light""]}",324,94,0.5
+FIT034,fit,eyeglasses for men for a small face,"{""fit"": [""Narrow""], ""gender"": [""Men"", ""Unisex""]}",438,279,1.0
+FIT035,fit,boxy optical frames for a wide face,"{""fit"": [""Wide""], ""shape"": [""Square"", ""Rectangle""]}",83,44,0.5
+CON001,conversational,Can you find me lightweight ebony polymer eyeglasses,"{""colour_family"": [""Black""], ""material_family"": [""Acetate"", ""Plastic""], ""weight_class"": [""Light""]}",151,93,0.33
+CON002,conversational,My optician said I should get lightweight frames for men for running,"{""activities"": [""Sport""], ""gender"": [""Men"", ""Unisex""], ""weight_class"": [""Light""]}",86,22,0.67
+CON003,conversational,"Looking for high-end aerospace-alloy optical frames, so light I forget I'm wearing them","{""material_family"": [""Titanium""], ""price_min"": 420.0, ""weight_class"": [""Light""]}",54,35,0.0
+CON004,conversational,"Hi, I need new cheap men's ebony geometric eyeglasses","{""colour_family"": [""Black""], ""gender"": [""Men"", ""Unisex""], ""price_max"": 190.0, ""shape"": [""Irregular""]}",2,2,0.5
+CON005,conversational,Looking for premium designer onyx angular chunky frames,"{""colour_family"": [""Black""], ""price_min"": 420.0, ""shape"": [""Square""]}",30,29,0.0
+CON006,conversational,"I'm after some optical frames under $250 for my husband, my face is on the small side","{""fit"": [""Narrow""], ""gender"": [""Men"", ""Unisex""], ""price_max"": 250}",190,110,0.33
+CON007,conversational,I'm after some masculine frames for golf for a narrow face,"{""activities"": [""Sport""], ""fit"": [""Narrow""], ""gender"": [""Men"", ""Unisex""]}",27,7,0.33
+CON008,conversational,"Hi, I need new lightweight brown polymer eyeglasses","{""colour_family"": [""Brown""], ""material_family"": [""Acetate"", ""Plastic""], ""weight_class"": [""Light""]}",32,28,0.67
+CON009,conversational,Can you find me plastic sport specs for men,"{""activities"": [""Sport""], ""gender"": [""Men"", ""Unisex""], ""material_family"": [""Plastic""]}",78,20,0.67
+CON010,conversational,"Hi, I need new injection-moulded specs below $250, medium fit","{""fit"": [""Medium""], ""material_family"": [""Plastic""], ""price_max"": 250}",260,86,0.67
+CON011,conversational,"Looking for men's red glasses, my temples are close together","{""colour_family"": [""Red / Pink""], ""fit"": [""Narrow""], ""gender"": [""Men"", ""Unisex""]}",12,12,0.67
+CON012,conversational,"I'm after some featherlight titanium specs, my face is on the small side","{""fit"": [""Narrow""], ""material_family"": [""Titanium""], ""weight_class"": [""Light""]}",70,46,0.33
+CON013,conversational,My optician said I should get boxy eyeglasses less than $600 for my dad for an average face,"{""fit"": [""Medium""], ""gender"": [""Men"", ""Unisex""], ""price_max"": 600, ""shape"": [""Square"", ""Rectangle""]}",314,141,0.5
+CON014,conversational,"Hi, I need new plastic eyeglasses under $200 for men, so light I forget I'm wearing them","{""gender"": [""Men"", ""Unisex""], ""material_family"": [""Plastic""], ""price_max"": 200, ""weight_class"": [""Light""]}",140,31,0.75
+CON015,conversational,Looking for featherlight injection-moulded rectangle optical frames,"{""material_family"": [""Plastic""], ""shape"": [""Rectangle""], ""weight_class"": [""Light""]}",186,43,0.33
+CON016,conversational,My optician said I should get masculine lightweight ebony specs,"{""colour_family"": [""Black""], ""gender"": [""Men"", ""Unisex""], ""weight_class"": [""Light""]}",169,112,0.33
+CON017,conversational,I'm after some luxury black Lennon-style eyeglasses,"{""colour_family"": [""Black""], ""price_min"": 420.0, ""shape"": [""Round""]}",13,10,0.33
+CON018,conversational,"Looking for cheap angular chunky eyeglasses, regular-sized face","{""fit"": [""Medium""], ""price_max"": 190.0, ""shape"": [""Square""]}",41,24,0.0
+CON019,conversational,Can you find me plastic oval glasses less than $250,"{""material_family"": [""Plastic""], ""price_max"": 250, ""shape"": [""Oval""]}",9,6,1.0
+CON020,conversational,Looking for featherlight polymer square glasses,"{""material_family"": [""Acetate"", ""Plastic""], ""shape"": [""Square""], ""weight_class"": [""Light""]}",136,40,0.33
+CON021,conversational,"I'm after some ebony glasses for my husband, my head is quite large","{""colour_family"": [""Black""], ""fit"": [""Wide""], ""gender"": [""Men"", ""Unisex""]}",37,31,0.0
+CON022,conversational,"Can you find me brown specs below $200, standard-sized head","{""colour_family"": [""Brown""], ""fit"": [""Medium""], ""price_max"": 200}",10,10,0.67
+CON023,conversational,Can you find me masculine round glasses less than $200,"{""gender"": [""Men"", ""Unisex""], ""price_max"": 200, ""shape"": [""Round""]}",31,7,0.67
+CON024,conversational,"Hi, I need new budget masculine lightweight frames, nothing unusual about my face size","{""fit"": [""Medium""], ""gender"": [""Men"", ""Unisex""], ""price_max"": 190.0, ""weight_class"": [""Light""]}",103,23,0.25
+CON025,conversational,Looking for high-end eyeglasses for women for an average face,"{""fit"": [""Medium""], ""gender"": [""Women"", ""Unisex""], ""price_min"": 420.0}",93,62,0.67
+CON026,conversational,"Can you find me hand-polished oblong glasses, medium fit","{""fit"": [""Medium""], ""material_family"": [""Acetate""], ""shape"": [""Rectangle""]}",21,14,0.33
+CON027,conversational,My optician said I should get injection-moulded sport frames for men,"{""activities"": [""Sport""], ""gender"": [""Men"", ""Unisex""], ""material_family"": [""Plastic""]}",78,20,0.33
+CON028,conversational,Can you find me lightweight khaki specs below $200,"{""colour_family"": [""Green""], ""price_max"": 200, ""weight_class"": [""Light""]}",8,8,0.67
+CON029,conversational,"I'm after some pewter eyeglasses, barely there on the nose, my face is on the small side","{""colour_family"": [""Silver""], ""fit"": [""Narrow""], ""weight_class"": [""Light""]}",29,27,0.0
+CON030,conversational,"I'm after some jet angular chunky eyeglasses, so light I forget I'm wearing them, my face is on the small side","{""colour_family"": [""Black""], ""fit"": [""Narrow""], ""shape"": [""Square""], ""weight_class"": [""Light""]}",12,11,0.0
+CON031,conversational,Looking for black hand-polished frames for a small face,"{""colour_family"": [""Black""], ""fit"": [""Narrow""], ""material_family"": [""Acetate""]}",43,41,0.67
+CON032,conversational,"Can you find me injection-moulded optical frames under $300, most frames slide off, my face is tiny","{""fit"": [""Narrow""], ""material_family"": [""Plastic""], ""price_max"": 300}",90,35,0.33
+CON033,conversational,"My optician said I should get frames under $350 with built-in speakers, medium fit","{""activities"": [""Smart audio and camera""], ""fit"": [""Medium""], ""price_max"": 350}",6,6,0.67
+CON034,conversational,Looking for polymer glasses below $550 for my wife,"{""gender"": [""Women"", ""Unisex""], ""material_family"": [""Acetate"", ""Plastic""], ""price_max"": 550}",437,292,0.33
+CON035,conversational,"Hi, I need new rectangular specs for my dad, medium fit","{""fit"": [""Medium""], ""gender"": [""Men"", ""Unisex""], ""shape"": [""Rectangle""]}",153,54,0.67
+KNO001,known_item,Ray-Ban RX8794,"{""model"": [""rx8794""]}",1,1,1.0
+KNO002,known_item,Oakley OX8174F,"{""model"": [""ox8174f""]}",11,1,1.0
+KNO003,known_item,Ray-Ban RX2210V,"{""model"": [""rx2210v""]}",1,1,1.0
+KNO004,known_item,rx6414,"{""model"": [""rx6414""]}",1,1,1.0
+KNO005,known_item,Ray-Ban David Titanium Optics,"{""model"": [""rx8782""]}",1,1,0.0
+KNO006,known_item,Ray-Ban RX7316V,"{""model"": [""rx7316v""]}",2,1,1.0
+KNO007,known_item,Oliver Peoples OV5485U,"{""model"": [""ov5485u""]}",1,1,1.0
+KNO008,known_item,Oakley Pitchman R,"{""model"": [""ox8105""]}",6,1,0.0
+KNO009,known_item,Ray-Ban RX5387,"{""model"": [""rx5387""]}",1,1,1.0
+KNO010,known_item,Ray-Ban Ray-ban Meta (gen 3) Wayfarer Optics,"{""model"": [""rw4011v""]}",1,1,0.0
+KNO011,known_item,Ray-Ban RX6549,"{""model"": [""rx6549""]}",1,1,1.0
+KNO012,known_item,Ray-Ban RX6510,"{""model"": [""rx6510""]}",1,1,1.0
+KNO013,known_item,Tom Ford FT6171B,"{""model"": [""ft6171b""]}",2,1,1.0
+KNO014,known_item,1165,"{""model"": [""1165""]}",1,1,1.0
+KNO015,known_item,Ray-Ban RX8954,"{""model"": [""rx8954""]}",1,1,1.0
+KNO016,known_item,ox8191,"{""model"": [""ox8191""]}",8,1,1.0
+KNO017,known_item,rx5432,"{""model"": [""rx5432""]}",1,1,1.0
+KNO018,known_item,ox5096,"{""model"": [""ox5096""]}",4,1,1.0
+KNO019,known_item,Oliver Peoples OV5414U,"{""model"": [""ov5414u""]}",1,1,1.0
+KNO020,known_item,ox8175,"{""model"": [""ox8175""]}",7,1,1.0
