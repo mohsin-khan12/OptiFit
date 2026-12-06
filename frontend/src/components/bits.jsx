@@ -1,3 +1,5 @@
+// Small pieces used on several pages: the search bar, product cards, stars,
+// loading and error messages.
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { priceText } from "../api.js";

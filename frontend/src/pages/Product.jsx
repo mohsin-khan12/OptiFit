@@ -1,3 +1,5 @@
+// The product page (/frames/:id): photos, facts, other colours, review
+// insights, the reviews and the form to write one.
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, mm, money, priceText } from "../api.js";
@@ -13,6 +15,7 @@ export default function Product() {
   const [error, setError] = useState(null);
   const { has, toggle, full, max } = useCompare();
 
+  // Loads the frame; called again after a review is posted, to refresh the rating and insights.
   const load = () => api.product(id).then(setP).catch((e) => setError(e.message));
   useEffect(() => { setP(null); setError(null); load(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -20,6 +23,7 @@ export default function Product() {
   if (!p) return <section className="band"><div className="wrap"><Loading /></div></section>;
   const on = has(p.id);
 
+  // The facts table: [label, value] pairs; rows with no value are left out.
   const details = [
     ["Model", p.model],
     ["Colour", p.colour],
@@ -106,7 +110,10 @@ export default function Product() {
   );
 }
 
+// Photos of the frame. Photos are grouped by colourway (variant); the arrows
+// and thumbnails move through the photos of the chosen colourway.
 function Gallery({ images, name, fallback }) {
+  // [[variant, [photos]], ...] in the order the server sent them.
   const variants = useMemo(() => {
     const map = new Map();
     images.forEach((img) => {
@@ -156,10 +163,11 @@ function Gallery({ images, name, fallback }) {
   );
 }
 
+// The reviews section: star summary, the form, the insights and the list.
 function Reviews({ product, onAdded }) {
   const [sort, setSort] = useState("newest");
   const [list, setList] = useState(null);
-  const [reload, setReload] = useState(0);
+  const [reload, setReload] = useState(0); // bumped after posting, to fetch the list again
   useEffect(() => { api.reviews(product.id, sort).then((r) => setList(r.items)).catch(() => setList([])); }, [product.id, sort, reload]);
   const { count, average, distribution, comfort, sports_use, sports_use_count, age_effect } = product.rating;
   const ageTotal = Object.values(age_effect || {}).reduce((a, b) => a + b, 0);
@@ -234,25 +242,29 @@ function Reviews({ product, onAdded }) {
   );
 }
 
+// The form to write a review, posted under the logged-in username.
 function ReviewForm({ productId, onAdded }) {
   const { user } = useAuth();
   const empty = { rating: 0, comfort: 0, sports_use: 0, age_effect: "", age_group: "", body: "", face_width: "" };
-  const [f, setF] = useState(empty);
+  const [form, setForm] = useState(empty);
   const [state, setState] = useState({ busy: false, error: null, done: false });
-  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  // set("body") gives an onChange handler that copies the typed text into form.body.
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
   const submit = async (e) => {
-    e.preventDefault();
-    if (!f.rating) return setState({ ...state, error: "Please choose a star rating." });
-    if (!f.comfort) return setState({ ...state, error: "Please rate the comfort." });
-    if (!f.age_group) return setState({ ...state, error: "Please choose your age group." });
+    e.preventDefault(); // stay on the page instead of the browser's own form submit
+    // The three required answers; the server checks them again.
+    if (!form.rating) return setState({ ...state, error: "Please choose a star rating." });
+    if (!form.comfort) return setState({ ...state, error: "Please rate the comfort." });
+    if (!form.age_group) return setState({ ...state, error: "Please choose your age group." });
     setState({ busy: true, error: null, done: false });
     try {
+      // Empty optional answers are sent as null ("not answered").
       await api.addReview(productId, {
-        ...f, body: f.body.trim() || null, face_width: f.face_width || null,
-        sports_use: f.sports_use || null, age_effect: f.age_effect || null,
+        ...form, body: form.body.trim() || null, face_width: form.face_width || null,
+        sports_use: form.sports_use || null, age_effect: form.age_effect || null,
       });
-      setF(empty);
+      setForm(empty);
       setState({ busy: false, error: null, done: true });
       onAdded();
     } catch (err) {
@@ -264,21 +276,21 @@ function ReviewForm({ productId, onAdded }) {
     <form className="rform" id="write-review" onSubmit={submit}>
       <h3>Write a review</h3>
       {user && <p className="mute small">Posting as <b className="ink">{user.username}</b></p>}
-      <RateRow label="Overall" value={f.rating} onChange={(n) => setF({ ...f, rating: n })} />
-      <RateRow label="Comfort" value={f.comfort} onChange={(n) => setF({ ...f, comfort: n })} />
-      <RateRow label="For sport" value={f.sports_use} onChange={(n) => setF({ ...f, sports_use: n === f.sports_use ? 0 : n })}
+      <RateRow label="Overall" value={form.rating} onChange={(n) => setForm({ ...form, rating: n })} />
+      <RateRow label="Comfort" value={form.comfort} onChange={(n) => setForm({ ...form, comfort: n })} />
+      <RateRow label="For sport" value={form.sports_use} onChange={(n) => setForm({ ...form, sports_use: n === form.sports_use ? 0 : n })}
         hint="optional, leave empty if you have not tried" />
-      <AgeEffect value={f.age_effect} onChange={(a) => setF({ ...f, age_effect: a })} />
+      <AgeEffect value={form.age_effect} onChange={(a) => setForm({ ...form, age_effect: a })} />
       <label>Your age group
-        <select required value={f.age_group} onChange={set("age_group")}>
+        <select required value={form.age_group} onChange={set("age_group")}>
           <option value="" disabled>Choose…</option>
           {AGE_GROUPS.map((a) => <option key={a} value={a}>{ageLabel(a)}</option>)}
         </select>
       </label>
-      <label>Review <span className="mute">(optional)</span><textarea minLength={10} maxLength={2000} rows={4} value={f.body} onChange={set("body")}
+      <label>Review <span className="mute">(optional)</span><textarea minLength={10} maxLength={2000} rows={4} value={form.body} onChange={set("body")}
         placeholder="How do they fit and feel? Weight, comfort, colour…" /></label>
       <label>Your face width
-        <select value={f.face_width} onChange={set("face_width")}>
+        <select value={form.face_width} onChange={set("face_width")}>
           <option value="">Prefer not to say</option>
           <option>Narrow</option><option>Medium</option><option>Wide</option>
         </select>
@@ -312,6 +324,7 @@ function AgeEffect({ value, onChange }) {
   );
 }
 
+// One row of five clickable stars.
 function RateRow({ label, value, onChange, hint }) {
   return (
     <div className="raterow">

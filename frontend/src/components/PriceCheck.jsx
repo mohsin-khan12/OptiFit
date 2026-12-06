@@ -1,3 +1,5 @@
+// The price check on the Saved page: asks the server for AED prices of the
+// saved frames at three UAE retailers and shows them in a table.
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api, money } from "../api.js";

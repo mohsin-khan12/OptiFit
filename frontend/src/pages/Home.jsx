@@ -1,3 +1,4 @@
+// The home page: a search bar, a featured frame and a few popular frames.
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, mm } from "../api.js";

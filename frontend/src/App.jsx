@@ -1,3 +1,5 @@
+// The site after login: the top bar, the page for the current address (routes),
+// the compare tray and the footer.
 import { useEffect } from "react";
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { useCompare } from "./compare.jsx";

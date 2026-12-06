@@ -1,3 +1,6 @@
+// The catalogue (/frames): filters on the left, product cards on the right.
+// The chosen filters live in the address (?brand=Oakley&shape=Round), so a
+// filtered list can be bookmarked, shared or reloaded.
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api } from "../api.js";

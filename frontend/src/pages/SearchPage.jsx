@@ -1,3 +1,5 @@
+// The search page (/search?q=...): sends the words to /api/search and shows
+// what was understood from them, plus the results with their "% match".
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, money } from "../api.js";

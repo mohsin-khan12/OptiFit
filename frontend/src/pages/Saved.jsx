@@ -1,3 +1,4 @@
+// The saved frames page (/saved), with the price check at UAE retailers.
 import { useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useCompare } from "../compare.jsx";

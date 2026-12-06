@@ -1,3 +1,5 @@
+// The review insights on a product page: sentiment bars, themes, top praise
+// and complaints, results by age group, and the optional one-line summary.
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
 

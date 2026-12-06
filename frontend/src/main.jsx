@@ -1,3 +1,7 @@
+// Entry point: puts the React app on the page.
+// The order of the providers matters: AuthProvider knows who is logged in, and
+// Gate shows only the login screen until someone is. After login, the compare
+// list and the saved frames become available to every page.
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";

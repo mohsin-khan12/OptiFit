@@ -1,3 +1,4 @@
+// Saved frames shared by the whole page (React context), and the heart button.
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { api } from "./api.js";
 

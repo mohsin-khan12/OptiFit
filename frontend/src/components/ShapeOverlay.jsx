@@ -1,3 +1,5 @@
+// Draws the front outlines (silhouettes, in mm) of the compared frames on top
+// of each other as SVG, so their sizes and shapes can be compared directly.
 import { useState } from "react";
 
 // One colour per compared frame, in column order.

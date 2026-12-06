@@ -1,3 +1,5 @@
+// The compare page (/compare): up to five frames side by side, with their
+// front outlines drawn on top of each other (ShapeOverlay).
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, mm, priceText } from "../api.js";

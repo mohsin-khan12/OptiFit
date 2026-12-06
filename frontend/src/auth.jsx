@@ -1,3 +1,4 @@
+// Login state shared by the whole page (React context).
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { api, LOGGED_OUT_EVENT } from "./api.js";
 

@@ -1,3 +1,4 @@
+// The compare list shared by the whole page (React context).
 import { createContext, useContext, useEffect, useState } from "react";
 
 // The frames picked for "compare" (up to 5), kept in localStorage.
