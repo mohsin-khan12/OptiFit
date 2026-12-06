@@ -103,14 +103,20 @@ def client(db, images, tmp_path):
                      static_dir=tmp_path / "no-dist",
                      thumbs_dir=tmp_path / "thumbs", secret_key="test-secret")
     with TestClient(app) as c:
+        log_in(c)  # the whole site needs a login: tests start as the demo user
         yield c
 
 
 PASSWORD = "correct horse battery"
 
 
-def sign_up(client, username="Sam", password=PASSWORD):
-    """Create an account and log the client in (posting a review needs a login)."""
-    r = client.post("/api/auth/signup", json={"username": username, "password": password})
-    assert r.status_code == 201, r.text
+def log_in(client, username="demo", password="demo"):
+    r = client.post("/api/auth/login", json={"username": username, "password": password})
+    assert r.status_code == 200, r.text
     return r.json()["user"]
+
+
+def log_in_as(client, username="Sam", password=PASSWORD):
+    """Add an account on the server (there is no sign-up) and log the client in as it."""
+    client.app.state.accounts.add_user(username, password)
+    return log_in(client, username, password)

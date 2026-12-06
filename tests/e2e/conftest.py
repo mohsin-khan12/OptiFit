@@ -91,3 +91,19 @@ def base_url(site):
 @pytest.fixture
 def browser_context_args(browser_context_args):
     return {**browser_context_args, "viewport": {"width": 1280, "height": 900}}
+
+
+@pytest.fixture
+def logged_out():
+    """Marks a test that starts at the login screen (see the autouse fixture below)."""
+    return True
+
+
+@pytest.fixture(autouse=True)
+def _logged_in(request, site):
+    """The whole site needs a login: most tests start logged in as the demo user."""
+    if "logged_out" in request.fixturenames or "page" not in request.fixturenames:
+        return
+    page = request.getfixturevalue("page")
+    r = page.request.post(f"{site.url}/api/auth/login", data={"username": "demo", "password": "demo"})
+    assert r.ok, r.text()

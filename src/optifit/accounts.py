@@ -1,4 +1,9 @@
-"""User accounts: sign up, log in and log out, with no extra dependencies.
+"""User accounts: log in and log out, with no extra dependencies.
+
+There is no sign-up on the website. At start-up a **demo account** is made
+if it is missing (``OPTIFIT_DEMO_USER`` / ``OPTIFIT_DEMO_PASSWORD``, default
+``demo`` / ``demo``; set ``OPTIFIT_DEMO_USER`` to an empty value for none).
+Other users are added on the server with ``uv run optifit-add-user <name>``.
 
 * Passwords are stored only as salted **scrypt** hashes (``hashlib.scrypt``),
   checked in constant time.
@@ -47,6 +52,7 @@ USER_COLUMNS = ("id", "username", "password_hash", "created_at")
 USERNAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{2,29}")  # 3 to 30 characters
 MIN_PASSWORD, MAX_PASSWORD = 8, 128
 SECRET_ENV = "OPTIFIT_SECRET_KEY"
+DEMO_USER_ENV, DEMO_PASSWORD_ENV = "OPTIFIT_DEMO_USER", "OPTIFIT_DEMO_PASSWORD"
 AUTH_COOKIE = "optifit_auth"
 LOGIN_DAYS = 30
 MAX_FAILURES, FAILURE_WINDOW = 5, 15 * 60  # seconds
@@ -143,17 +149,22 @@ class Accounts:
             conn.close()
         return dict(row) if row else None
 
-    # ------------------------------------------------------------ sign-up
-    def sign_up(self, username: str, password: str) -> dict:
-        """Create a user; returns the full row (with the hash, for the backup)."""
+    # ----------------------------------------------------------- add users
+    def add_user(self, username: str, password: str, strict: bool = True) -> dict:
+        """Create a user; returns the full row (with the hash, for the backup).
+
+        ``strict`` applies the password rules; the demo account skips them.
+        """
         username = (username or "").strip()
         if not USERNAME_RE.fullmatch(username):
             raise AccountError(422, "Usernames are 3 to 30 letters, digits, dots, dashes or "
                                     "underscores, starting with a letter or digit.")
-        if not MIN_PASSWORD <= len(password or "") <= MAX_PASSWORD:
+        if not 1 <= len(password or "") <= MAX_PASSWORD:
+            raise AccountError(422, "A password is needed.")
+        if strict and len(password) < MIN_PASSWORD:
             raise AccountError(422, f"Passwords are {MIN_PASSWORD} to {MAX_PASSWORD} characters.")
-        if password.lower() == username.lower():
-            raise AccountError(422, "Your password cannot be your username.")
+        if strict and password.lower() == username.lower():
+            raise AccountError(422, "The password cannot be the username.")
         row = {"id": uuid.uuid4().hex, "username": username,
                "password_hash": hash_password(password),
                "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
@@ -167,6 +178,18 @@ class Accounts:
         finally:
             conn.close()
         return row
+
+    def ensure_demo_user(self) -> dict | None:
+        """Make the demo account from the environment if it does not exist yet."""
+        username = os.environ.get(DEMO_USER_ENV, "demo").strip()
+        if not username:
+            return None
+        user = self._by_name(username)
+        if user is None:
+            user = self.add_user(username, os.environ.get(DEMO_PASSWORD_ENV, "demo"),
+                                 strict=False)
+            log.info("Made the demo account %r.", username)
+        return user
 
     # -------------------------------------------------------------- login
     def _recent_failures(self, key: str, now: float) -> list[float]:
@@ -229,3 +252,43 @@ def restore_users(conn: sqlite3.Connection, rows: list[dict]) -> int:
                            f"VALUES (?, ?, ?, ?)", [r[c] for c in USER_COLUMNS])
         added += cur.rowcount
     return added
+
+
+def add_user_main() -> None:
+    """``uv run optifit-add-user <username>``: add a login (the site has no sign-up).
+
+    The password is asked for without echo (or read from stdin with
+    ``--password-stdin``). With OPTIFIT_HF_DATASET and HF_TOKEN set, the account
+    is also written to the dataset's backup, so the deployed site has it after
+    its next restart.
+    """
+    import argparse
+    import getpass
+    import sys
+
+    from optifit.data.load_raw import DEFAULT_DB
+
+    parser = argparse.ArgumentParser(description="Add a user who can log in to OptiFit.")
+    parser.add_argument("username")
+    parser.add_argument("--db", default=DEFAULT_DB)
+    parser.add_argument("--password-stdin", action="store_true",
+                        help="read the password from standard input")
+    args = parser.parse_args()
+    if args.password_stdin:
+        password = sys.stdin.readline().rstrip("\r\n")
+    else:
+        password = getpass.getpass("Password: ")
+        if getpass.getpass("Again: ") != password:
+            sys.exit("The passwords do not match.")
+    try:
+        user = Accounts(args.db, secret="unused").add_user(args.username, password)
+    except AccountError as e:
+        sys.exit(str(e))
+    print(f"Added {user['username']} to {args.db}.")
+    from optifit.hub import ReviewBackup
+
+    backup = ReviewBackup.from_env()
+    if backup is not None:
+        backup._download_all()  # keep the accounts already backed up from this instance
+        backup.save_account(user, wait=True)
+        print(f"Backed up to {backup.repo_id}: the live site has it after its next restart.")

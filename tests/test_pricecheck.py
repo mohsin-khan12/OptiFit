@@ -132,11 +132,13 @@ def test_price_check_endpoint(db, images, tmp_path):
 
     from optifit.api.app import create_app
     from optifit.search.encoders import HashingEncoder
+    from tests.conftest import log_in
 
     fake = FakeClient([reply(SEARCH, REPORT), reply(SEARCH, REPORT)])
     app = create_app(db_path=db, images_dir=images, encoder=HashingEncoder(), price_client=fake,
                      static_dir=tmp_path / "no-dist", thumbs_dir=tmp_path / "thumbs")
     with TestClient(app) as c:
+        log_in(c)
         assert c.post("/api/favorites/price-check").json()["items"] == []  # nothing saved yet
         c.put("/api/favorites/1")
         c.put("/api/favorites/5")

@@ -10,7 +10,6 @@ Endpoints (all JSON, under ``/api``):
 * ``GET  /api/products/{id}/reviews``       its reviews, newest first
 * ``POST /api/products/{id}/reviews``       add a review as the logged-in user (made
                                             searchable at once; 401 when logged out)
-* ``POST /api/auth/signup``                 create an account and log in
 * ``POST /api/auth/login``                  log in (429 after five wrong passwords)
 * ``POST /api/auth/logout``                 log out
 * ``GET  /api/auth/me``                     the logged-in user, or null
@@ -26,11 +25,13 @@ Endpoints (all JSON, under ``/api``):
 * ``POST /api/favorites/price-check``       AED prices of the saved frames at three UAE
                                             retailers, via Claude web search (cached 4 h)
 
-Favourites need no login: the visitor gets an anonymous random id in the
-``optifit_session`` cookie, and nothing else about them is stored. Accounts
-(optifit.accounts) hold a username and a scrypt password hash; a login is a
-signed ``optifit_auth`` cookie. Posting a review needs a login, and the review
-is shown under that username.
+**Everything needs a login** (``require_login``, on by default): until the
+signed ``optifit_auth`` cookie is there, every ``/api`` call except health and
+``/api/auth/*`` answers 401, and so do ``/images`` and ``/thumbs``; the page
+shows only its login screen. There is no sign-up: a demo account is made at
+start-up and others are added on the server (see optifit.accounts). A review
+is posted under the logged-in username. Favourites are kept per browser in the
+anonymous ``optifit_session`` cookie.
 
 Images are served from ``/images/<Brand>/<file>`` and resized copies from
 ``/thumbs/<width>/<Brand>/<file>`` (cached as WebP under data/processed). The
@@ -176,9 +177,11 @@ def card(row: dict) -> dict:
 def create_app(db_path: Path = DEFAULT_DB, images_dir: Path = DEFAULT_IMAGES_DIR,
                encoder=None, price_client=None, sentiment=None, summary_client=AUTO,
                static_dir: Path = DEFAULT_STATIC, thumbs_dir: Path = DEFAULT_THUMBS,
-               backup=None, secret_key: str | None = None) -> FastAPI:
+               backup=None, secret_key: str | None = None,
+               require_login: bool = True) -> FastAPI:
     """The website. ``backup`` (an optifit.hub.ReviewBackup) keeps posted reviews and
-    accounts off-disk; ``secret_key`` signs login cookies (default: OPTIFIT_SECRET_KEY)."""
+    accounts off-disk; ``secret_key`` signs login cookies (default: OPTIFIT_SECRET_KEY);
+    ``require_login`` keeps the API and photos closed to visitors who are not logged in."""
     db_path, images_dir, thumbs_dir = Path(db_path), Path(images_dir), Path(thumbs_dir)
     if encoder is None:
         from optifit.search.encoders import default_encoder
@@ -191,6 +194,7 @@ def create_app(db_path: Path = DEFAULT_DB, images_dir: Path = DEFAULT_IMAGES_DIR
         conn.executescript(FAVORITES_SCHEMA)
     conn.close()
     accounts = Accounts(db_path, secret_key)
+    accounts.ensure_demo_user()
     if backup is not None:  # put back reviews posted before the last restart
         backup.restore(db_path)
 
@@ -227,6 +231,15 @@ def create_app(db_path: Path = DEFAULT_DB, images_dir: Path = DEFAULT_IMAGES_DIR
                   description="Discover, compare and match optical frames.")
     app.state.engine = engine
     app.state.accounts = accounts
+
+    if require_login:
+        @app.middleware("http")
+        async def login_wall(request: Request, call_next):
+            path = request.url.path
+            closed = path.startswith(("/api/", "/images/", "/thumbs/")) and                 path != "/api/health" and not path.startswith("/api/auth/")
+            if closed and current_user(request) is None:
+                return JSONResponse({"detail": "Please log in."}, status_code=401)
+            return await call_next(request)
     prices = PriceChecker(db_path, client=price_client)
     app.state.prices = prices
 
@@ -530,16 +543,6 @@ SELECT * FROM base WHERE pos = 1"""
         response.set_cookie(AUTH_COOKIE, accounts.token(user), max_age=LOGIN_DAYS * 24 * 3600,
                             httponly=True, samesite="lax", secure=secure)
         return {"user": public(user)}
-
-    @app.post("/api/auth/signup", status_code=201)
-    def sign_up(body: Credentials, request: Request, response: Response):
-        try:
-            user = accounts.sign_up(body.username, body.password)
-        except AccountError as e:
-            raise HTTPException(e.status, str(e)) from None
-        if backup is not None:
-            backup.save_account(user)
-        return logged_in(request, response, user)
 
     @app.post("/api/auth/login")
     def log_in(body: Credentials, request: Request, response: Response):

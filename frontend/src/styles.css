@@ -328,71 +328,11 @@ select { border: 1px solid var(--line); background: var(--well); padding: 8px 10
 .byage-bar .split { margin-bottom: 2px; }
 
 /* ------------------------------------------------------------ accounts */
-.logo { display: inline-flex; align-items: center; gap: 8px; }
-.kitten-mark { display: inline-block; position: relative; overflow: hidden; flex: none; border-radius: 50%; background: var(--well); box-shadow: inset 0 0 0 1px var(--line); }
-/* show just the head: the full kitten is drawn larger and shifted */
-.kitten-mark .kitten { position: absolute; left: 50%; top: -12%; transform: translateX(-50%); }
-.kitten { overflow: visible; }
 .nav .who { display: inline-flex; align-items: center; gap: 12px; }
-.nav .login-btn { min-height: 36px; padding: 6px 16px; font-size: 14px; }
-.login-nudge { display: flex; align-items: center; gap: 12px; margin: 0; font-size: 15px; }
-
-.login-in { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(24px, 5vw, 80px); align-items: center; max-width: 1040px; margin: 0 auto; min-height: 62vh; }
-.login-cat { display: grid; justify-items: center; gap: 6px; }
-.login-cat .kitten { width: min(100%, 300px); height: auto; filter: drop-shadow(0 10px 18px #0000001a); }
-.bubble { position: relative; background: var(--well); padding: 12px 18px; border-radius: 18px; box-shadow: 0 2px 10px #0000001a; font-size: 18px; max-width: 30ch; text-align: center; animation: bubble-in 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
-.bubble::after { content: ""; position: absolute; left: 50%; bottom: -9px; width: 18px; height: 18px; background: var(--well); transform: translateX(-50%) rotate(45deg); box-shadow: 3px 3px 6px #0000000d; }
-@keyframes bubble-in { from { opacity: 0; transform: translateY(8px) scale(0.92); } to { opacity: 1; transform: none; } }
-.login-card { background: var(--well); box-shadow: var(--shadow); padding: clamp(22px, 3vw, 36px); display: grid; gap: 14px; animation: card-in 0.4s ease both; }
-@keyframes card-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-.login-card h1 { margin: 0; }
-.login-card p { margin: 0; }
-.login-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+.login { display: grid; place-items: center; min-height: 70vh; }
+.login-card { background: var(--well); box-shadow: var(--shadow); padding: clamp(24px, 4vw, 44px); display: grid; gap: 14px; width: min(100%, 420px); }
+.login-card h1, .login-card p { margin: 0; }
 .login-form label { display: grid; gap: 4px; font-size: 14px; }
 .login-form input { border: 1px solid var(--line); background: var(--bg); padding: 11px 12px; width: 100%; font-size: 16px; }
-.login-form .btn { justify-self: start; min-width: 160px; }
-.tabs { display: flex; gap: 22px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
-.tabs button { background: none; border: 0; padding: 8px 0; border-bottom: 2px solid transparent; font-size: 16px; color: var(--mute); }
-.tabs button.on { color: var(--ink); border-bottom-color: var(--ink); }
-@media (max-width: 760px) { .login-in { grid-template-columns: 1fr; min-height: 0; } .login-cat .kitten { width: 210px; } .nav .tag { display: none; } }
-
-/* the kitten: every moving part eases between poses */
-.kitten g { transform-box: fill-box; transition: transform 0.6s cubic-bezier(0.34, 1.4, 0.5, 1), opacity 0.35s ease; }
-.kitten .kt-head { transform-origin: 50% 85%; }
-.kitten .kt-ear-l { transform-origin: 80% 100%; }
-.kitten .kt-ear-r { transform-origin: 20% 100%; }
-.kitten .kt-tail { transform-origin: 0% 100%; animation: kt-sway 3.2s ease-in-out infinite; }
-.kitten .kt-eye { transform-origin: 50% 50%; animation: kt-blink 5s infinite; }
-.kitten .kt-pupil { transition: transform 0.12s linear; }
-.kitten .kt-paws-up { opacity: 0; }
-.kitten .kt-pawup { transform: translateY(70px); }
-.kitten .kt-body { transform-origin: 50% 100%; animation: kt-breathe 3.6s ease-in-out infinite; }
-.kitten .kt-glint { animation: kt-glint 6s ease-in-out infinite; }
-
-.kitten.mood-ask .kt-head { animation: kt-tilt 2.8s ease-in-out infinite; }
-.kitten.mood-happy .kt-head { animation: kt-bob 1.4s ease-in-out infinite; }
-.kitten.mood-happy .kt-ear-l { transform: rotate(-6deg); }
-.kitten.mood-happy .kt-ear-r { transform: rotate(6deg); }
-.kitten.mood-happy .kt-tail { animation-duration: 1.1s; }
-.kitten.mood-happy .kt-leg-r { transform-origin: 50% 0%; animation: kt-wave 1.4s ease-in-out infinite; }
-.kitten.mood-no .kt-head { transform: translateX(14px) rotate(14deg); }
-.kitten.mood-no .kt-ear-l { transform: rotate(-24deg) scaleY(0.85); }
-.kitten.mood-no .kt-ear-r { transform: rotate(24deg) scaleY(0.85); }
-.kitten.mood-no .kt-tail { animation: kt-flick 0.7s ease-in-out infinite; }
-.kitten.mood-no .kt-eye { animation: none; }
-.kitten.mood-shy .kt-paws-up { opacity: 1; }
-.kitten.mood-shy .kt-pawup { transform: translateY(-6px); }
-.kitten.mood-shy .kt-leg { opacity: 0; }
-.kitten.mood-shy .kt-head { transform: rotate(-3deg); }
-
-@keyframes kt-sway { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(6deg); } }
-@keyframes kt-flick { 0%, 100% { transform: rotate(-10deg); } 50% { transform: rotate(12deg); } }
-@keyframes kt-blink { 0%, 94%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.1); } }
-@keyframes kt-breathe { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.025); } }
-@keyframes kt-tilt { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(5deg); } }
-@keyframes kt-bob { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-5px) rotate(2deg); } }
-@keyframes kt-wave { 0%, 100% { transform: rotate(0); } 30% { transform: translateY(-14px) rotate(-150deg); } 60% { transform: translateY(-14px) rotate(-120deg); } }
-@keyframes kt-glint { 0%, 80%, 100% { opacity: 0.75; } 88% { opacity: 0.2; } }
-
-.kitten.still *, .kitten.still g { animation: none !important; transition: none !important; }
-@media (prefers-reduced-motion: reduce) { .kitten * , .kitten g { animation: none !important; } }
+.login-form .btn { width: 100%; }
+@media (max-width: 760px) { .nav .tag { display: none; } }

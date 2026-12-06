@@ -8,7 +8,7 @@ from pathlib import Path
 from PIL import Image
 
 from optifit.hub import ReviewBackup, export_db, export_images, fetch, webp_name
-from tests.conftest import PASSWORD, sign_up
+from tests.conftest import PASSWORD, log_in_as
 
 REVIEW = {"author": "Sam", "rating": 4, "title": "Light", "body": "Very light, fits well.",
           "comfort": 5, "age_group": "20-30", "age_effect": "Younger"}
@@ -73,7 +73,7 @@ def test_fetch_does_nothing_without_a_repo(tmp_path, monkeypatch):
 def test_posted_review_is_backed_up_and_restored(client, db, tmp_path):
     hub = FakeHub(tmp_path)
     backup = ReviewBackup("me/optifit-data", "render", api=hub)
-    sign_up(client, "Sam")
+    log_in_as(client, "Sam")
     row = client.post("/api/products/1/reviews", json=REVIEW).json()
     backup.save(row, wait=True)
     assert "reviews/render.jsonl" in hub.files
@@ -106,7 +106,7 @@ def test_app_backs_up_reviews_when_configured(db, images, tmp_path):
                      static_dir=tmp_path / "no-dist", thumbs_dir=tmp_path / "thumbs",
                      backup=backup)
     with TestClient(app) as c:
-        sign_up(c, "Sam")
+        log_in_as(c, "Sam")
         assert c.post("/api/products/1/reviews", json=REVIEW).status_code == 201
     for _ in range(100):
         if "reviews/space.jsonl" in hub.files:
@@ -134,9 +134,12 @@ def test_accounts_are_backed_up_and_restored(db, images, tmp_path):
                          secret_key="same-key")
         return TestClient(app)
 
+    # accounts are added on the server (optifit-add-user), which backs them up
     with start() as c:
-        user = sign_up(c, "Mittens")
+        user = log_in_as(c, "Mittens")
         cookie = c.cookies.get("optifit_auth")
+        backup = ReviewBackup("me/optifit-data", "render", api=hub)
+        backup.save_account(c.app.state.accounts.get(user["id"]), wait=True)
     import time
     for _ in range(100):
         if "accounts/render.jsonl" in hub.files:
@@ -147,7 +150,7 @@ def test_accounts_are_backed_up_and_restored(db, images, tmp_path):
     assert b"scrypt$" in saved
 
     with sqlite3.connect(db) as conn:  # the restart wipes the disk
-        conn.execute("DELETE FROM users")
+        conn.execute("DELETE FROM users WHERE username = 'Mittens'")
     conn.close()
     with start() as c:
         # the old login cookie still works, and so does the password
@@ -159,7 +162,7 @@ def test_accounts_are_backed_up_and_restored(db, images, tmp_path):
 
 
 def test_export_db_drops_accounts(client, db, tmp_path):
-    sign_up(client, "Private")
+    log_in_as(client, "Private")
     export_db(db, tmp_path / "hub.db")
     out = sqlite3.connect(tmp_path / "hub.db")
     assert out.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0

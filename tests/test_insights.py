@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from optifit import insights as ins
 from optifit.insights_eval import LABELS_FILE, load_labels, sentiment_scores, theme_scores
 from optifit.search.encoders import HashingEncoder
-from tests.conftest import sign_up
+from tests.conftest import log_in_as
 
 
 def test_split_sentences():
@@ -74,7 +74,7 @@ def test_product_insights(db):
 def test_api_insights_follow_new_reviews(client):
     before = client.get("/api/products/6").json()["insights"]
     n = before["count"] if before else 0
-    sign_up(client)
+    log_in_as(client)
     r = client.post("/api/products/6/reviews", json={
         "author": "Sam", "rating": 1, "comfort": 1, "age_group": "60-70",
         "body": "Far too heavy and they slide down my nose. Overpriced and flimsy."})

@@ -1,6 +1,6 @@
 """API tests: catalogue, product page, reviews, compare, search and images."""
 
-from tests.conftest import sign_up
+from tests.conftest import log_in_as
 
 
 def test_health(client):
@@ -51,7 +51,7 @@ def test_product_detail(client):
 
 def test_post_review_and_read_back(client):
     before = client.get("/api/products/3").json()["rating"]["count"]
-    user = sign_up(client, "Test_User")
+    user = log_in_as(client, "Test_User")
     new = {"author": "Someone Else", "rating": 5, "title": "Great",
            "body": "Featherweight and the zebrawood temples are gorgeous.", "face_width": "Narrow",
            "comfort": 5, "sports_use": 2, "age_effect": "Younger", "age_group": "30-40"}
@@ -74,13 +74,15 @@ def test_post_review_and_read_back(client):
 def test_post_review_needs_a_login(client):
     ok = {"rating": 4, "comfort": 4, "age_group": "70+"}
     r = client.post("/api/products/3/reviews", json=ok)
-    assert r.status_code == 401 and "log in" in r.json()["detail"]
+    assert r.status_code == 201 and r.json()["author"] == "demo"
+    client.post("/api/auth/logout")
+    assert client.post("/api/products/3/reviews", json=ok).status_code == 401
     client.cookies.set("optifit_auth", "0" * 32 + ".99999999999.forged")
     assert client.post("/api/products/3/reviews", json=ok).status_code == 401
 
 
 def test_post_review_validation(client):
-    sign_up(client)
+    log_in_as(client)
     bad = {"author": "A", "rating": 9, "body": "short", "comfort": 4}
     assert client.post("/api/products/3/reviews", json=bad).status_code == 422
     ok = {"author": "Sam", "rating": 4, "body": "Nice frames overall.", "comfort": 4, "age_group": "70+"}
@@ -93,7 +95,7 @@ def test_post_review_validation(client):
 
 def test_structured_review_without_text(client):
     """The written part is optional; the ratings alone make a review."""
-    sign_up(client, "Runner")
+    log_in_as(client, "Runner")
     r = client.post("/api/products/7/reviews",
                     json={"author": "Runner", "rating": 5, "comfort": 5, "sports_use": 5,
                           "age_effect": "No change", "age_group": "20-30", "body": "   "})
@@ -150,8 +152,8 @@ def test_favorites_are_per_visitor_and_capped(client):
     assert client.delete("/api/favorites/4").json()["ids"] == [1, 3, 5, 6]
     assert client.put("/api/favorites/7").json()["ids"] == [1, 3, 5, 6, 7]
     assert client.put("/api/favorites/424242").status_code == 404
-    # another visitor (no cookie) starts with an empty list
-    client.cookies.clear()
+    # another visitor (no favourites cookie) starts with an empty list
+    client.cookies.delete("optifit_session")
     assert client.get("/api/favorites").json()["ids"] == []
 
 

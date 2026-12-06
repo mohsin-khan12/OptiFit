@@ -6,7 +6,6 @@ import { useCompare } from "../compare.jsx";
 import { ErrorNote, Loading, Stars } from "../components/bits.jsx";
 import { SaveButton } from "../favorites.jsx";
 import { useAuth } from "../auth.jsx";
-import { KittenMark } from "../components/Kitten.jsx";
 
 export default function Product() {
   const { id } = useParams();
@@ -236,7 +235,7 @@ function Reviews({ product, onAdded }) {
 }
 
 function ReviewForm({ productId, onAdded }) {
-  const { user, ready } = useAuth();
+  const { user } = useAuth();
   const empty = { rating: 0, comfort: 0, sports_use: 0, age_effect: "", age_group: "", body: "", face_width: "" };
   const [f, setF] = useState(empty);
   const [state, setState] = useState({ busy: false, error: null, done: false });
@@ -260,20 +259,6 @@ function ReviewForm({ productId, onAdded }) {
       setState({ busy: false, error: err.message, done: false });
     }
   };
-
-  if (ready && !user) {
-    return (
-      <div className="rform" id="write-review">
-        <h3>Write a review</h3>
-        <p className="login-nudge">
-          <KittenMark size={44} />
-          <span>Reviews are posted under your OptiFit username.{" "}
-            <Link to={`/login?next=${encodeURIComponent(`/frames/${productId}#write-review`)}`}>Log in or sign up</Link> to write one.
-          </span>
-        </p>
-      </div>
-    );
-  }
 
   return (
     <form className="rform" id="write-review" onSubmit={submit}>

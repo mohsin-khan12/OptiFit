@@ -10,8 +10,13 @@ function toQuery(params) {
   return s ? `?${s}` : "";
 }
 
+export const LOGGED_OUT_EVENT = "optifit:logged-out";
+
 async function request(path, options) {
   const res = await fetch(path, options);
+  if (res.status === 401 && !path.startsWith("/api/auth/")) {
+    window.dispatchEvent(new Event(LOGGED_OUT_EVENT));
+  }
   if (!res.ok) {
     let detail = res.statusText;
     try {
@@ -46,7 +51,6 @@ export const api = {
   search: (params) => request(`/api/search${toQuery(params)}`),
   me: () => request("/api/auth/me"),
   login: (username, password) => post("/api/auth/login", { username, password }),
-  signup: (username, password) => post("/api/auth/signup", { username, password }),
   logout: () => request("/api/auth/logout", { method: "POST" }),
   favorites: () => request("/api/favorites"),
   save: (id) => request(`/api/favorites/${id}`, { method: "PUT" }),

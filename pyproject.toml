@@ -32,6 +32,7 @@ optifit-archive-images = "optifit.data.archive_images:main"
 optifit-insights = "optifit.insights:main"
 optifit-insights-eval = "optifit.insights_eval:main"
 optifit-hub-export = "optifit.hub:export_main"
+optifit-add-user = "optifit.accounts:add_user_main"
 
 [build-system]
 requires = ["uv_build>=0.12.10,<0.13.0"]
