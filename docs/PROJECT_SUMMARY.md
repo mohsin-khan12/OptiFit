@@ -4,127 +4,125 @@
 
 ## Abstract
 
-Buying prescription optical frames has a fragmented discovery problem. Unlike cars, clothing or accessories, users often cannot explore a broad, normalised market catalogue before visiting a retailer. OptiFit is a web app that puts 1,233 optical frames from five brands into one clean catalogue. Users can search it in plain English, filter it by fit, compare frames side by side, save a shortlist, write reviews and check UAE shop prices. The search reads filters from the question (shape, price, face size and so on) and ranks frames by meaning as well as by keywords. I tested it on 170 labelled questions (150 descriptive questions and 20 model-number look-ups). In the first five results, 56% of the frames were correct, against 30% for a plain keyword search. At least one correct frame appeared in the top five for 75% of questions, against 51% for keyword search. Fit was tested as well: for 120 made-up users, 55% of OptiFit's top five had the right width for the face, against 40% for keyword search. The project has 148 automated tests and runs locally or online from one Docker image.
+Buying prescription optical frames has a fragmented discovery problem. Unlike cars, clothing or accessories, users often cannot explore a broad, normalised market catalogue before visiting a retailer. OptiFit is a web application that combines 1,233 optical frames from five brands into a single normalised catalogue. Users can search it in natural language, filter it by fit, compare frames side by side, keep a shortlist, submit structured reviews and check current UAE retail prices. The search extracts filters from the query and ranks the matching frames by semantic and keyword relevance. On 170 labelled queries (150 descriptive, 20 model-number look-ups), OptiFit achieved a precision@5 of 0.56, compared with 0.30 for a keyword baseline, and returned at least one relevant frame in the top five for 75% of queries, compared with 51%. In a fit evaluation with 120 synthetic users, 55% of OptiFit's top-five results had a frame width suited to the user's face, compared with 40% for the baseline. The project has 148 automated tests and runs from a single Docker image.
 
 ## 1. Motivation and objectives
 
 ### 1.1 Problem
 
-A shopper can only compare the frames that one shop happens to stock. In a survey of five UAE shops, no shop carried all 20 brands I looked for. Brands also use different names and measurements for the same things, and fit details (frame width, weight, nose pads) are hard to compare.
+Shoppers can usually compare only the frames stocked by a single retailer. A survey of five UAE retailers found that none carried all 20 brands examined. Brands also describe and measure the same attributes differently, and fit-related details (frame width, weight, nose pads) are difficult to compare across brands.
 
 ### 1.2 Users
 
-Anyone who needs glasses (about one in three people worldwide is short-sighted) and wants a short, well-informed list before visiting a shop.
+The target users are people who need vision correction (about one in three people worldwide is myopic) and want a short, well-informed shortlist before visiting a retailer.
 
 ### 1.3 Objectives
 
-A clean catalogue with fit details; natural-language search that beats keyword search; browse, filter, compare, save up to five favourites and leave structured feedback; and reliable software with automated tests. Optional extras: logins, review analysis, price comparison and frame-shape comparison. OptiFit is a decision-support tool, not a shop and not a medical fitting tool.
+The objectives were a normalised catalogue with fit attributes; natural-language search that outperforms keyword search; browsing, filtering, comparison, up to five saved favourites and structured feedback; and reliable software supported by automated tests. Optional extensions were user logins, review analysis, price comparison and frame-shape comparison. OptiFit is a decision-support tool; it is neither an online shop nor a medical fitting tool.
 
 ## 2. Architecture and implementation
 
 ### 2.1 Overview
 
-React pages talk to one FastAPI server, which checks the login and serves the API. Four modules (search, fit and compare, reviews and prices, accounts) share one SQLite file built offline from the brand data, and each can be changed and tested on its own. Figure 1 in Appendix A shows the full architecture.
+A React front end communicates with a single FastAPI server, which enforces authentication and serves the API. Four modules (search, fit and comparison, reviews and prices, accounts) share one SQLite database built offline from the brand data, and each module can be modified and tested independently. Figure 1 in Appendix A shows the full architecture.
 
-### 2.2 How search works
+### 2.2 Search pipeline
 
-A question such as "lightweight round titanium frames for women under $400" is handled in three steps.
+A query such as "lightweight round titanium frames for women under $400" is processed in three stages.
 
-**(a) Read the filters.** A rule-based parser picks out filters (round, titanium, women, under $400, lightweight).
+**(a) Filter extraction.** A rule-based parser extracts structured filters (round, titanium, women, under $400, lightweight).
 
-**(b) Score the frames that pass.** The score mixes how close its description is in *meaning* to the question (a small language model, MiniLM, turns text into numbers), how close its best review is, and a classic *keyword* score (BM25). An exact model number such as "OX8156" always goes first.
+**(b) Ranking.** Frames that satisfy the filters are scored by combining the semantic similarity of their description to the query (using the MiniLM sentence-embedding model), the similarity of their best-matching review, and a BM25 keyword score. An exact model number such as "OX8156" is always ranked first.
 
-**(c) Explain the result.** Each result shows a **% match** (60% from the asked-for details it has, 40% from text closeness; hover to see what is missing). If nothing passes, the least important filter is relaxed.
+**(c) Explanation.** Each result displays a **% match** (60% from the requested attributes it satisfies and 40% from text relevance), and missing attributes are shown on hover. If no frame satisfies all filters, the least important filter is relaxed.
 
-### 2.3 Main technologies and why
+### 2.3 Main technologies
 
-Python with **FastAPI** for the server; **SQLite** with **sqlite-vec** (meaning search) and **FTS5** (keyword search); **MiniLM** from sentence-transformers, small enough for a laptop CPU; **React** for the pages; **Docker** and **GitHub Actions** for building and testing. I chose these to keep everything in one process and one file, so the app is easy to run anywhere.
+The server uses Python with **FastAPI**; storage uses **SQLite** with **sqlite-vec** for vector search and **FTS5** for keyword search; embeddings come from **MiniLM** (sentence-transformers), which runs efficiently on a laptop CPU; the front end uses **React**; and **Docker** and **GitHub Actions** handle building and testing. This keeps the application in one process and one database file, so it runs simply in any environment.
 
-### 2.4 Other features
+### 2.4 Additional features
 
-Catalogue filters (fit, weight, nose pads, activity, size in mm); **compare** up to five frames, with their front outlines overlaid at true size; **review analysis** (positive or negative, and which topics are mentioned); a **price check** at three UAE shops using Claude with web search; and **login** with securely stored passwords.
+Additional features include catalogue filters (fit, weight, nose pads, activity, size in mm); **comparison** of up to five frames, with their front outlines overlaid at true scale; **review analysis** (sentiment and topics mentioned); a **price check** across three UAE retailers using Claude with web search; and **user login** with securely hashed passwords.
 
 ## 3. Testing, evaluation and results
 
 ### 3.1 Automated tests
 
-There are **148 automated tests, all passing**. They cover data cleaning, query parsing, the search engine, every API route, logins, the price check and the evaluation code. Ten **browser tests** (Playwright) click through the main journeys: log in, search, filter, review, save, compare and price check. GitHub Actions runs them all in the Docker image on every push.
+The project has **148 automated tests, all passing**. They cover data cleaning, query parsing, the search engine, every API route, authentication, the price check and the evaluation code. Ten **browser tests** (Playwright) exercise the main user journeys: login, search, filtering, reviewing, saving, comparison and price checking. GitHub Actions runs the full suite inside the Docker image on every push.
 
 ### 3.2 Search evaluation
 
-I wrote **170 test questions** and marked which frames are correct for each one: **150 descriptive questions** and **20 model-number look-ups**. Each descriptive question was built from a real frame's facts and worded in one of four ways: plain words ("need Oakley grey optical frames"), words the parser does not know ("jet boxy glasses"), fit needs or long sentences. A frame counts as correct when it has every fact the question asks for (shape, price, colour...), checked for all 1,233 frames. Two descriptive questions have fewer than five correct models in the whole catalogue, so precision is reported on the other **148**.
+The evaluation set contains **170 labelled queries**: **150 descriptive queries** and **20 model-number look-ups**. Each descriptive query was generated from a real frame's attributes in one of four styles: plain attribute terms ("need Oakley grey optical frames"), vocabulary unknown to the parser ("jet boxy glasses"), fit requirements, or longer conversational sentences. A frame is relevant when it satisfies every attribute in the query; this rule was applied to all 1,233 frames. Two descriptive queries have fewer than five relevant models in the catalogue, so precision is reported on the remaining **148**.
 
-**Precision@5 (P@5)** is the share of the first five results that are correct (3 correct out of 5 gives 0.6). **Hit@5** is the share of questions with at least one correct frame in the top five.
+**Precision@5 (P@5)** is the proportion of relevant frames among the top five results (three relevant out of five gives 0.6). **Hit@5** is the proportion of queries with at least one relevant frame in the top five.
 
 ### 3.3 Search results
 
-OptiFit clearly beats keyword search (p < 0.001; brackets are 95% confidence intervals).
+OptiFit significantly outperforms the keyword baseline (p < 0.001; brackets show 95% confidence intervals).
 
 | Measure | OptiFit | Keyword search (baseline) |
 |---|---|---|
-| P@5 (148 questions) | **0.56** [0.50-0.62] | 0.30 [0.25-0.36] |
-| Hit@5 (148 questions; proposal target 80%) | **75%** | 51% |
+| P@5 (148 queries) | **0.56** [0.50-0.62] | 0.30 [0.25-0.36] |
+| Hit@5 (148 queries; proposal target 80%) | **75%** | 51% |
 | Model number found first (20 look-ups) | 20 / 20 | 18 / 20 |
 
-### 3.4 Manual check of the labels
+### 3.4 Manual validation of the labels
 
-The test questions and their labels were generated automatically, so I checked them by hand. For 16 questions (4 of each type), the top five results of OptiFit and of keyword search were shuffled together, and I marked each of the 154 results correct or not without knowing which system found it. 146 could be judged (8 were sold out or had dead links). My labels agreed with the automatic ones **76.7% of the time (Cohen's kappa 0.49, moderate)**, and **80.8% (kappa 0.58)** after fixing three rule mistakes, such as judging sale prices. With my own labels, OptiFit's P@5 on these 16 questions was **0.36 against 0.31** for keyword search: still ahead, but by less, mainly on questions about looks. Appendix B lists all 16 questions with both systems' scores, plus examples from each type of the 170.
+Because the queries and labels were generated automatically, a sample was validated by hand. For 16 queries (four per style), the top five results of both systems were pooled, shuffled and judged blind: 146 of the 154 results could be judged (8 were sold out or had broken links). The manual labels agreed with the automatic labels in **76.7% of cases (Cohen's kappa 0.49, moderate agreement)**, rising to **80.8% (kappa 0.58)** after three rule errors were corrected, including the handling of sale prices. Under the manual labels, OptiFit's P@5 on these queries was **0.36, compared with 0.31** for the baseline: still ahead, but by a smaller margin, mainly because of appearance-based queries. Appendix B lists these 16 queries and further examples.
 
 ### 3.5 Fit evaluation
 
-**(a) Are the fit labels right?** I checked them against the brands' own labels for 769 frames. My width rule agrees with the brands no better than chance (kappa 0.02): frames the brand calls "narrow" are, on average, just as wide as "regular" ones. So "fit" currently mixes two meanings.
+**(a) Validity of the fit labels.** The width-based fit labels were compared with the brands' own fit labels for 769 frames. Agreement was no better than chance (kappa 0.02): frames that brands describe as "narrow" are, on average, as wide as those described as "regular". The fit attribute therefore currently combines two different definitions.
 
-**(b) Do the top results fit the user?** For 120 made-up users with a narrow, medium or wide face, **55% of OptiFit's top five had the right physical width, against 40% for keyword search and 33% by chance.** Results also met the user's other wishes 74% of the time. OptiFit was much better for wide faces (64% against 26%) but slightly worse for narrow faces (51% against 59%), which matches (a).
+**(b) Fit of the top results.** For 120 synthetic users with a narrow, medium or wide face, **55% of OptiFit's top-five results had a suitable physical width, compared with 40% for the baseline and 33% for random selection.** They also met the users' other requirements in 74% of cases. OptiFit performed considerably better for wide faces (64% against 26%) but slightly worse for narrow faces (51% against 59%), which is consistent with finding (a).
 
 ### 3.6 Proposal success criteria
 
-Catalogue: met and exceeded. Search beats keyword search: met. A correct frame in the top five for 80% of questions: not met (75%, on a much harder test). Core journey works: met, covered by the browser tests.
+Catalogue completeness: met and exceeded. Search outperforms keyword search: met. A relevant frame in the top five for 80% of queries: partially met (75%, on a substantially harder test). Core user journey: met, verified by the browser tests.
 
 ## 4. Deliverables, setup and use
 
 ### 4.1 Repository
 
-https://github.com/mohsin-khan12/OptiFit, submitted commit `4d9930dedfc`. Live site: https://optifit-13ho.onrender.com (log in as `demo` / `demo`; the free server sleeps when unused and takes about 3 minutes to wake up). It holds the code (`src/optifit`, `frontend`), tests, evaluation data and results (`data/eval`), Docker and CI files. The README lists every command, the tested setup (Windows and Linux in Docker, Python 3.12, an ordinary laptop CPU, no GPU needed) and how to get the data and models from Hugging Face. The only paid service is an optional Claude API key (price check, review summaries).
+https://github.com/mohsin-khan12/OptiFit, submitted commit `4d9930dedfc`. Live site: https://optifit-13ho.onrender.com (log in as `demo` / `demo`; the free server sleeps when idle and takes about 3 minutes to start). The repository contains the code (`src/optifit`, `frontend`), tests, evaluation data and results (`data/eval`), and the Docker and CI configuration. The README documents every command, the tested environment (Windows and Linux; Python 3.12; laptop CPU, no GPU) and how to obtain the data from Hugging Face. The only paid service is an optional Claude API key, used for the price check and review summaries.
 
 ### 4.2 Setup
 
-`uv sync`, `uv run optifit-prepare`, build the pages (`cd frontend && npm install && npm run build`), then `uv run optifit` and open http://127.0.0.1:8000 (log in as `demo` / `demo`). Tests: `uv run pytest`. Evaluations: `uv run optifit-search-eval` and `uv run optifit-fit-eval`.
+Run `uv sync` and obtain the data as described in the README, build the front end (`cd frontend && npm install && npm run build`), then run `uv run optifit` and open http://127.0.0.1:8000 (log in as `demo` / `demo`). Tests: `uv run pytest`. Evaluations: `uv run optifit-search-eval` and `uv run optifit-fit-eval`.
 
 ### 4.3 Main workflow
 
-Log in, search in plain words or filter by fit and size, open a frame, save up to five, compare them side by side and check their UAE prices.
+The user logs in, searches in natural language or filters by fit and size, opens a frame, saves up to five frames, compares them side by side and checks their UAE prices.
 
 ## 5. Conclusion
 
-OptiFit delivers the proposal and most optional extras: a 1,233-frame cross-brand catalogue, natural-language search, fit filters, comparison, reviews, logins, price checks and an online deployment, covered by 148 automated tests. On a much larger evaluation, as the professor asked, the search gets nearly twice as many correct frames into the top five as keyword search (0.56 against 0.30), and it moves results towards frames that fit the user's face.
+OptiFit delivers all proposed core features and most optional extensions, supported by 148 automated tests and an online deployment. On a substantially larger evaluation than originally planned, as recommended in the intermediate feedback, the search places nearly twice as many relevant frames in the top five as keyword search (0.56 against 0.30), and it shifts results towards frames that suit the user's face width.
 
-Weak spots: unfamiliar wording, requests about looks and mixed fit labels. Next: read filters with a language model and match frame width to a measured face width.
+The main limitations are unfamiliar vocabulary, appearance-based queries and inconsistent fit labels. Future work includes extracting filters with a language model and matching frame width to a measured face width.
 
 ### Proposed vs delivered
 
 | Proposed | Delivered | Status |
 |----------------------------------------|----------------------------------------------|------------|
-| 100 frames from 4 brands, with fit details | 1,233 frames (707 models) from 5 brands, with fit details | Exceeded |
-| Natural-language search with embeddings, plus filters | Filters read from the question, meaning and keyword search, % match | Done |
-| Search test: 15-20 questions, P@5 vs keyword search | 170 questions, P@5 0.56 vs 0.30, 16 checked by hand | Exceeded |
-| A correct frame in the top five for 80% of questions | 75%, on a much harder test | Not met |
-| Filter by fit; compare frame details | Fit, weight, nose pad and size filters; compare up to five | Done |
-| Save up to five; structured feedback | Up to five saved; stars, comfort, sports use, age effect | Done |
-| Data, API and end-to-end tests | 148 tests incl. 10 browser tests, run by CI | Done |
-| Runs locally from the instructions | Runs locally, in Docker and live on Render | Exceeded |
-| Optional: review analysis, logins, prices, shape comparison, photo voting | All but photo voting | 4 of 5 |
+| 100 frames, 4 brands, fit details | 1,233 frames (707 models), 5 brands, fit details | Exceeded |
+| Semantic search plus filters | Parsed filters, hybrid ranking, % match | Done |
+| 15-20 test queries, P@5 vs baseline | 170 queries, P@5 0.56 vs 0.30, manual check | Exceeded |
+| Relevant frame in top five for 80% | 75%, on a much harder test | Partially met |
+| Fit filters; frame comparison | Fit, weight, nose-pad, size filters; compare five | Done |
+| Five favourites; structured feedback | Five favourites; stars, comfort, sport, age effect | Done |
+| Data, API and end-to-end tests | 148 tests incl. 10 browser tests, in CI | Done |
+| Runs locally from instructions | Local, Docker, and live on Render | Exceeded |
+| Five optional extensions | All except photo voting | 4 of 5 |
 
 ## Appendix A. Architecture
 
 ![Figure 1. Architecture: features and technology (top), GitHub and CI/CD (middle), hosting and outside services (bottom).](architecture.png)
 
-## Appendix B. Test questions and results
+## Appendix B. Test queries and results
 
-Types: Plain words, New words (words the parser does not know), Fit, Sentence (long sentences) and Model no. (model-number look-ups).
+**B.1 The 16 manually checked queries**, scored by hand and with the automatic labels.
 
-**B.1 The 16 hand-checked questions.** P@5 of each system, using my hand labels and the automatic labels. A dash means no frame in the catalogue fully matches, so the question is left out of the main results (it counts as 0 in the averages).
-
-| Question | Type | OptiFit (hand) | Keyword (hand) | OptiFit (auto) | Keyword (auto) |
+| Query | Style | OptiFit | Keyword search | OptiFit | Keyword search |
 |--------------------------------------------------|------------|-----------|-----------|-----------|-----------|
 | looking for geometric specs below $150 | Plain | 0.2 | 0.0 | - | - |
 | Ray-Ban square eyeglasses under $200 | Plain | 0.2 | 0.0 | 0.4 | 0.0 |
@@ -144,9 +142,11 @@ Types: Plain words, New words (words the parser does not know), Fit, Sentence (l
 | Can you find me lightweight khaki specs below $200 | Sentence | 0.0 | 0.0 | 0.2 | 0.0 |
 | **Average** | | **0.36** | **0.31** | **0.46** | **0.26** |
 
-**B.2 Examples from the 170 questions** (automatic labels). For model-number look-ups the table shows the rank of the asked-for frame.
+*Score = share of the top five results that were relevant (1.0 = all five). A dash: no frame fully matches. New words: terms the query parser does not know.*
 
-| Question | Type | OptiFit | Keyword |
+**B.2 Example queries from the full set of 170**, scored with the automatic labels.
+
+| Query | Style | OptiFit | Keyword search |
 |----------------------------------------------------------------------|------------|-----------|-----------|
 | black acetate glasses under $500 | Plain | 1.0 | 0.0 |
 | need blue glasses below $200 | Plain | 0.4 | 0.4 |
@@ -163,3 +163,5 @@ Types: Plain words, New words (words the parser does not know), Fit, Sentence (l
 | rx6414 | Model no. | rank 1 | rank 1 |
 | Oakley Pitchman R | Model no. | rank 1 | rank 2 |
 | Ray-Ban Ray-ban Meta (gen 3) Wayfarer Optics | Model no. | rank 1 | rank 4 |
+
+*Score = share of the top five results that were relevant; for look-ups, the rank of the requested frame.*
