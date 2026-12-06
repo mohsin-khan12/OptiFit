@@ -105,7 +105,8 @@ export default function Product() {
         </section>
       )}
 
-      <Reviews product={p} onAdded={load} />
+      {/* key: a new frame (for example another colour) starts with a fresh list and empty form */}
+      <Reviews key={p.id} product={p} onAdded={load} />
     </>
   );
 }
