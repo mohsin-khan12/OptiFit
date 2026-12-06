@@ -94,7 +94,17 @@ jobs:
           python - <<'EOF'
           import os
           from huggingface_hub import HfApi
-          HfApi().upload_folder(repo_id=os.environ["HF_SPACE"], repo_type="space",
+          from huggingface_hub.errors import RepositoryNotFoundError
+          api = HfApi()
+          # The Space is an optional second demo. If HF_SPACE names no Space (for
+          # example the dataset's name), warn and stop here instead of failing the run.
+          try:
+              api.repo_info(os.environ["HF_SPACE"], repo_type="space")
+          except RepositoryNotFoundError:
+              print(f"::warning::No Hugging Face Space called {os.environ['HF_SPACE']}: "
+                    "skipping the Space deploy. Set HF_SPACE to <user>/<space> to enable it.")
+              raise SystemExit(0)
+          api.upload_folder(repo_id=os.environ["HF_SPACE"], repo_type="space",
                                 folder_path="space", delete_patterns=["*"],
                                 commit_message=f"Deploy {os.environ['GITHUB_SHA'][:7]} from GitHub Actions")
           EOF
