@@ -288,6 +288,8 @@ select { border: 1px solid var(--line); background: var(--well); padding: 8px 10
 .shape-legend li { margin-bottom: 8px; }
 .shape-legend .linkish { color: inherit; border-bottom-color: transparent; text-align: left; }
 .shape-legend .linkish.off { color: var(--mute); text-decoration: line-through; }
+.shape-legend input.own { display: block; width: 100%; margin: 2px 0 0; }
+.shape-legend input.own:disabled { opacity: .35; }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: baseline; }
 .fade { margin: 18px 0; }
 .fade input { width: 100%; }

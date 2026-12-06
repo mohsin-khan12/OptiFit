@@ -25,19 +25,31 @@ function alike(score) {
 
 /**
  * The compared frames' front outlines drawn over each other at true scale,
- * centred on the bridge. The slider fades from one frame to the next;
+ * centred on the bridge. The shared slider fades from one frame to the next;
+ * each frame also has its own slider to set just that outline's strength;
  * clicking a name hides or shows that frame.
  */
 export default function ShapeOverlay({ items, silhouettes, similarity }) {
   const shown = items.map((p, i) => ({ p, i, s: silhouettes?.[String(p.id)] })).filter((x) => x.s);
   const [focus, setFocus] = useState(null); // null = all at full strength
   const [hidden, setHidden] = useState(() => new Set());
+  // Strengths set with a frame's own slider, by frame id (0 to 1).
+  // A frame that is not in here follows the shared slider.
+  const [own, setOwn] = useState({});
 
   if (shown.length === 0) return null;
   const missing = items.filter((p) => !silhouettes?.[String(p.id)]);
   const b = bounds(shown.map((x) => x.s));
   const last = shown.length - 1;
-  const opacity = (k) => (focus === null ? 0.9 : Math.max(0.08, 1 - Math.abs(focus - k)));
+  // Strength from the shared slider alone: all equal, or fading by distance.
+  const shared = (k) => (focus === null ? 0.9 : Math.max(0.08, 1 - Math.abs(focus - k)));
+  // A frame's own slider wins over the shared one.
+  const opacity = (id, k) => own[id] ?? shared(k);
+  // Moving the shared slider hands every frame back to it.
+  const moveShared = (value) => { setFocus(value); setOwn({}); };
+  const moveOwn = (id, value) => setOwn((o) => ({ ...o, [id]: value }));
+  const resetAll = () => { setFocus(null); setOwn({}); };
+  const anyOwn = Object.keys(own).length > 0;
   const name = (id) => items.find((p) => p.id === id)?.name;
   const colour = (id) => SHAPE_COLOURS[items.findIndex((p) => p.id === id)];
   const toggle = (id) => setHidden((h) => {
@@ -61,14 +73,14 @@ export default function ShapeOverlay({ items, silhouettes, similarity }) {
              aria-label={`Front outlines of ${shown.map((x) => x.p.name).join(", ")} drawn over each other`}>
           <g className="grid">{lines}</g>
           {shown.map(({ p, i, s }, k) => !hidden.has(p.id) && (
-            <g key={p.id} fill={SHAPE_COLOURS[i]} style={{ opacity: opacity(k), transition: "opacity .15s" }}>
+            <g key={p.id} fill={SHAPE_COLOURS[i]} style={{ opacity: opacity(p.id, k), transition: "opacity .15s" }}>
               {s.points.map(([x, y], n) => <circle key={n} cx={x} cy={-y} r={0.45} />)}
             </g>
           ))}
         </svg>
         <div className="shape-side">
           <ul className="shape-legend">
-            {shown.map(({ p, i, s }) => (
+            {shown.map(({ p, i, s }, k) => (
               <li key={p.id}>
                 <button className={`linkish ${hidden.has(p.id) ? "off" : ""}`} onClick={() => toggle(p.id)}
                         aria-pressed={!hidden.has(p.id)} title={hidden.has(p.id) ? "Show" : "Hide"}>
@@ -77,6 +89,12 @@ export default function ShapeOverlay({ items, silhouettes, similarity }) {
                 </button>
                 <span className="mute small"> {Math.round(s.width_mm)} × {Math.round(s.height_mm)} mm
                   {s.quality !== "good" && " · rough outline"}</span>
+                {/* This frame's own slider: how strongly its outline is drawn. */}
+                <input type="range" className="own" min={0} max={1} step={0.01}
+                       value={opacity(p.id, k)} disabled={hidden.has(p.id)}
+                       onChange={(e) => moveOwn(p.id, Number(e.target.value))}
+                       aria-label={`Outline strength for ${p.name}`}
+                       style={{ accentColor: SHAPE_COLOURS[i] }} />
               </li>
             ))}
           </ul>
@@ -84,11 +102,11 @@ export default function ShapeOverlay({ items, silhouettes, similarity }) {
             <div className="fade">
               <label htmlFor="shape-fade" className="small">Fade between frames</label>
               <input id="shape-fade" type="range" min={0} max={last} step={0.01}
-                     value={focus ?? last / 2} onChange={(e) => setFocus(Number(e.target.value))} />
+                     value={focus ?? last / 2} onChange={(e) => moveShared(Number(e.target.value))} />
               <div className="fade-ends small mute">
                 <span>{shown[0].p.name}</span><span>{shown[last].p.name}</span>
               </div>
-              {focus !== null && <button className="linkish small" onClick={() => setFocus(null)}>Show all equally</button>}
+              {(focus !== null || anyOwn) && <button className="linkish small" onClick={resetAll}>Show all equally</button>}
             </div>
           )}
           {similarity?.length > 0 && (
