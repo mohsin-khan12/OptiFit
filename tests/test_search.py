@@ -132,3 +132,27 @@ def test_onnx_encoder_matches_pytorch_minilm():
         pytest.skip(f"model not available: {exc}")
     assert OnnxMiniLMEncoder.name == MiniLMEncoder.name
     assert np.all((a * b).sum(1) > 0.999)
+
+
+def test_match_percent_from_constraints_and_text():
+    from optifit.search.match import match, text_relevance
+    frame = {"brand": "Oakley", "shape": "Round", "material_family": "Titanium", "gender": "Unisex",
+             "price": 250, "price_max": 250, "colour_family": "Black"}
+    p = parse_query("round titanium for women under $300 in gold")
+    m = match(p, frame, text_score=0.55)
+    assert m["missed"] == ["Gold colour"] and len(m["met"]) == 4  # Unisex counts for women
+    assert m["percent"] == round(100 * (0.6 * 4 / 5 + 0.4 * 1.0))
+    assert text_relevance(0.0) == 0 and text_relevance(1.0) == 1
+    # free text only: the percentage is the text relevance alone
+    assert match(parse_query("elegant"), frame, 0.325)["percent"] == 50
+    # an exact model number is a full match
+    assert match(parse_query("OX8156"), frame, 0.2, model_hit=True)["percent"] == 100
+    assert match(parse_query("over $300"), frame, 0.55)["missed"] == ["Over $300"]
+
+
+def test_search_hits_carry_match(db, tmp_path):
+    r = _engine(db, tmp_path).search("round titanium for women under $300")
+    m = r.hits[0].match
+    assert 0 <= m["percent"] <= 100 and not m["missed"]
+    r = _engine(db, tmp_path).search("cat eye titanium")  # material relaxed, so it is missed
+    assert "Titanium" in r.hits[0].match["missed"] and r.hits[0].match["percent"] < 100

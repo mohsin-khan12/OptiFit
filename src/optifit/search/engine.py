@@ -14,7 +14,7 @@ For a query the engine:
 3. if the filters leave nothing, drops fit, then weight, then material,
    then shape and says so (``relaxed``);
 4. keeps the best colour of each model (``group=True``) and returns the top
-   results, each with why it matched.
+   results, each with why it matched and a "% match" (see ``match.py``).
 
 Vector store: the embeddings live in the same SQLite database, in two
 sqlite-vec ``vec0`` tables with cosine distance:
@@ -45,6 +45,7 @@ import numpy as np
 import sqlite_vec
 
 from optifit.data.reviews import review_search_text
+from optifit.search.match import match as match_info
 from optifit.search.query import ParsedQuery, normalise_model, parse_query
 
 log = logging.getLogger(__name__)
@@ -84,6 +85,7 @@ class Hit:
     score: float
     why: dict = field(default_factory=dict)
     variants: int = 1
+    match: dict = field(default_factory=dict)  # "% match" and what it is made of
 
 
 @dataclass
@@ -344,8 +346,8 @@ class SearchEngine:
                 sem_p, sem_r, kw, best_review = np.zeros(n), np.zeros(n), np.zeros(n), np.full(n, -1)
             model_hit = np.array([bool(k) and k in p.models for k in self.model_key])
             colour_hit = np.isin(self.colour_family, p.colour) if p.colour else np.zeros(n, bool)
-            score = (W_PRODUCT * sem_p + W_REVIEW * sem_r + W_KEYWORD * kw + W_MODEL * model_hit
-                     + W_COLOUR * colour_hit)
+            text_score = W_PRODUCT * sem_p + W_REVIEW * sem_r + W_KEYWORD * kw
+            score = text_score + W_MODEL * model_hit + W_COLOUR * colour_hit
             review_texts = self.review_texts
 
         idx = np.flatnonzero(mask)
@@ -367,7 +369,8 @@ class SearchEngine:
                      if t in (self.frames[i]["description"] or "").lower()]
             if terms:
                 why["terms"] = sorted(set(terms))
-            hit = Hit(id=int(self.ids[i]), score=round(float(score[i]), 4), why=why)
+            hit = Hit(id=int(self.ids[i]), score=round(float(score[i]), 4), why=why,
+                      match=match_info(p, self.frames[i], float(text_score[i]), bool(model_hit[i])))
             seen[key] = hit
             hits.append(hit)
         return SearchResult(parsed=p, hits=hits[:limit], total=len(hits), relaxed=relaxed)

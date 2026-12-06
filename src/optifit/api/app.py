@@ -532,7 +532,7 @@ SELECT * FROM base WHERE pos = 1"""
         items = []
         for h in result.hits:
             c = cards[h.id]
-            c.update(score=h.score, why=h.why, variants=h.variants)
+            c.update(score=h.score, why=h.why, variants=h.variants, match=h.match)
             items.append(c)
         return {"query": q, "filters": result.parsed.filters(), "relaxed": result.relaxed,
                 "total": result.total, "items": items}

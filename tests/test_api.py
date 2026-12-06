@@ -136,6 +136,7 @@ def test_lightweight_in_query_filters_weight(client):
     body = client.get("/api/search", params={"q": "lightweight frames"}).json()
     assert body["filters"]["weight_class"] == ["Light"]
     assert {i["weight_class"] for i in body["items"]} == {"Light"}
+    assert all("Light weight" in i["match"]["met"] for i in body["items"])
 
 
 def test_favorites_are_per_visitor_and_capped(client):

@@ -88,6 +88,10 @@ h3 { font-size: 17px; margin: 0; }
 .price.big { font-size: 24px; margin: 14px 0 0; }
 .price .was { font-size: 16px; color: var(--mute); text-decoration: line-through; font-weight: 400; margin-left: 6px; }
 .why { font-size: 13.5px; color: var(--mute); font-style: italic; margin: 2px 0 0; border-left: 2px solid var(--line); padding-left: 10px; }
+.match { align-self: flex-start; font-size: 12.5px; font-weight: 600; padding: 2px 9px; border-radius: 999px; border: 1px solid currentColor; cursor: help; margin-top: 2px; }
+.match.hi { color: var(--ok); }
+.match.mid { color: var(--ink); }
+.match.lo { color: var(--mute); }
 .cbtn { font-size: 14px; align-self: start; background: none; border: 0; border-bottom: 1px solid var(--ink); padding: 6px 0; margin-top: 4px; }
 .cbtn[aria-pressed="true"] { font-weight: 600; }
 .stars { letter-spacing: 1px; white-space: nowrap; color: var(--ink); }

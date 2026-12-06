@@ -65,7 +65,7 @@ export function SearchBar({ initial = "", autoFocus, chips = true, onSearch }) {
   );
 }
 
-export function ProductCard({ p, why }) {
+export function ProductCard({ p, why, match }) {
   const { has, toggle, full, max } = useCompare();
   const on = has(p.id);
   return (
@@ -74,6 +74,7 @@ export function ProductCard({ p, why }) {
         {p.image ? <img src={p.image} alt="" loading="lazy" /> : <span className="mute">No image</span>}
       </Link>
       <SaveButton p={p} />
+      {match && <MatchBadge m={match} />}
       <div className="br">{p.brand}</div>
       <div className="meta">
         <Link to={`/frames/${p.id}`} className="nm">{p.name}</Link>
@@ -99,6 +100,27 @@ export function ProductCard({ p, why }) {
         {on ? "In compare ✓" : full ? `Compare full (${max})` : "Compare"}
       </button>
     </article>
+  );
+}
+
+// "% match" = 60% the share of the query's asks the frame meets + 40% text relevance
+// (or text relevance alone when the query asks for nothing specific); see search/match.py.
+export function matchTooltip(m) {
+  const lines = [];
+  if (m.met.length) lines.push(`Has: ${m.met.join(", ")}`);
+  if (m.missed.length) lines.push(`Missing: ${m.missed.join(", ")}`);
+  lines.push(`Description and reviews: ${m.text}% relevant`);
+  if (m.met.length || m.missed.length) lines.push("Score = 60% requirements met + 40% text relevance");
+  return lines.join("\n");
+}
+
+function MatchBadge({ m }) {
+  const level = m.percent >= 80 ? "hi" : m.percent >= 55 ? "mid" : "lo";
+  return (
+    <div className={`match ${level}`} title={matchTooltip(m)} tabIndex={0}
+      aria-label={`${m.percent}% match. ${matchTooltip(m).replaceAll("\n", ". ")}`}>
+      {m.percent}% match
+    </div>
   );
 }
 

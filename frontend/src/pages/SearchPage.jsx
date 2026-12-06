@@ -71,7 +71,7 @@ export default function SearchPage() {
                     No frames match that yet. Try fewer details, or <Link to="/frames">browse the catalogue</Link>.
                   </div>
                 ) : (
-                  <div className="grid">{data.items.map((p) => <ProductCard key={p.id} p={p} why={p.why} />)}</div>
+                  <div className="grid">{data.items.map((p) => <ProductCard key={p.id} p={p} why={p.why} match={p.match} />)}</div>
                 )}
                 <p className="note">
                   Results combine meaning (MiniLM embeddings of each frame and its reviews), keywords and model numbers, and
