@@ -43,28 +43,46 @@ def _num(x) -> float:
     return math.nan if x is None else float(x)
 
 
+def is_one_of(wanted: list[str], value, also_counts: dict | None = None) -> bool:
+    """True when ``value`` is one of ``wanted``.
+
+    ``also_counts`` widens the list: {"Metal": {"Titanium"}} means that a
+    titanium frame also counts when "Metal" was asked for.
+    """
+    allowed = set(wanted)
+    for asked, extra in (also_counts or {}).items():
+        if asked in allowed:
+            allowed |= extra
+    return value in allowed
+
+
 def constraints(p: ParsedQuery, frame: dict, model_hit: bool = False) -> list[tuple[str, bool]]:
     """(label, met) for each thing the query asked for, checked against ``frame``."""
     out: list[tuple[str, bool]] = []
 
-    def one_of(label: str, wanted: list[str], value, extra: dict | None = None):
-        if wanted:
-            allowed = set(wanted)
-            for k, also in (extra or {}).items():
-                if k in allowed:
-                    allowed |= also
-            out.append((label, value in allowed))
+    # 1. Things picked from a list: brand, shape, material, gender, fit, weight, nose pads.
+    if p.brand:
+        out.append((" / ".join(p.brand), is_one_of(p.brand, frame.get("brand"))))
+    if p.shape:
+        out.append((" / ".join(p.shape) + " shape", is_one_of(p.shape, frame.get("shape"))))
+    if p.material_family:
+        out.append((" / ".join(p.material_family),
+                    is_one_of(p.material_family, frame.get("material_family"),
+                              {"Metal": {"Titanium"}})))
+    if p.gender:
+        out.append(("For " + " / ".join(g.lower() for g in p.gender),
+                    is_one_of(p.gender, frame.get("gender"),
+                              {"Men": {"Unisex"}, "Women": {"Unisex"}})))
+    if p.fit:
+        out.append((" / ".join(p.fit) + " fit", is_one_of(p.fit, frame.get("fit"))))
+    if p.weight_class:
+        out.append((" / ".join(p.weight_class) + " weight",
+                    is_one_of(p.weight_class, frame.get("weight_class"))))
+    if p.nose_pad:
+        out.append((" / ".join(p.nose_pad) + " nose pads",
+                    is_one_of(p.nose_pad, frame.get("nose_pad"))))
 
-    one_of(" / ".join(p.brand), p.brand, frame.get("brand"))
-    one_of(" / ".join(p.shape) + " shape", p.shape, frame.get("shape"))
-    one_of(" / ".join(p.material_family), p.material_family, frame.get("material_family"),
-           {"Metal": {"Titanium"}})
-    one_of("For " + " / ".join(g.lower() for g in p.gender), p.gender, frame.get("gender"),
-           {"Men": {"Unisex"}, "Women": {"Unisex"}})
-    one_of(" / ".join(p.fit) + " fit", p.fit, frame.get("fit"))
-    one_of(" / ".join(p.weight_class) + " weight", p.weight_class, frame.get("weight_class"))
-    one_of(" / ".join(p.nose_pad) + " nose pads", p.nose_pad, frame.get("nose_pad"))
-
+    # 2. Price: a frame with a price range meets it if any part of the range fits.
     if p.price_min is not None or p.price_max is not None:
         lo, hi = _num(frame.get("price")), _num(frame.get("price_max"))
         hi = lo if math.isnan(hi) else hi
@@ -81,6 +99,7 @@ def constraints(p: ParsedQuery, frame: dict, model_hit: bool = False) -> list[tu
             label = f"Over {_money(p.price_min)}"
         out.append((label, ok))
 
+    # 3. Activities and sizes in mm.
     if p.activities:
         have = set((frame.get("activities") or "").split(", "))
         for a in p.activities:
@@ -99,11 +118,14 @@ def constraints(p: ParsedQuery, frame: dict, model_hit: bool = False) -> list[tu
         else:
             label = f"{name} up to {hi:g} mm"
         out.append((label, ok))
+    # 4. Yes/no features, colour and model number.
     if p.smart:
         out.append(("Smart glasses", bool(frame.get("is_smart"))))
     if p.blue_block:
         out.append(("Blue-light lenses", bool(frame.get("blue_block"))))
-    one_of(" / ".join(p.colour) + " colour", p.colour, frame.get("colour_family"))
+    if p.colour:
+        out.append((" / ".join(p.colour) + " colour",
+                    is_one_of(p.colour, frame.get("colour_family"))))
     if p.models:
         out.append(("Model number", model_hit))
     return out

@@ -11,6 +11,12 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+# ----------------------------------------------------------------------
+# Step 1. The words we recognise
+# ----------------------------------------------------------------------
+# Each dictionary maps the value stored in the database to the regular
+# expression(s) that find it in a query. "\b" means a word boundary, so
+# "round" does not match inside "around".
 BRANDS = {
     "Oliver Peoples": [r"oliver\s*peoples?", r"\boliver\b"],
     "Ray-Ban": [r"ray[\s-]?ban"],
@@ -66,6 +72,7 @@ FITS = {
     "Medium": r"\b(medium|average)\s+(face|head|fit)\b",
 }
 
+# Prices: "under $400", "over 200", "between 100 and 300", "$100-$300".
 PRICE_MAX = r"(?:under|below|less than|cheaper than|up to|max(?:imum)?|no more than|<)\s*\$?\s*(\d+)"
 PRICE_MIN = r"(?:over|above|more than|at least|min(?:imum)?|>)\s*\$?\s*(\d+)"
 PRICE_RANGE = r"(?:between\s*)?\$\s*(\d+)\s*(?:-|to|and)\s*\$?\s*(\d+)|between\s*(\d+)\s*(?:-|to|and)\s*(\d+)"
@@ -73,13 +80,19 @@ PRICE_RANGE = r"(?:between\s*)?\$\s*(\d+)\s*(?:-|to|and)\s*\$?\s*(\d+)|between\s
 # A model number: letters then digits (OX8156, RX5154, FT5401) or 4+ digits (1001).
 MODEL = r"\b([a-z]{1,4}[\s-]?\d{3,5}[a-z]{0,2})\b|\b(\d{4,5})\b"
 
+# Words that carry no meaning for the search, dropped from the free text.
 STOP = {"glasses", "frames", "frame", "eyeglasses", "pair", "with", "for", "and", "the", "a",
         "an", "in", "of", "that", "are", "is", "i", "want", "looking", "need", "some", "me",
         "my", "optical", "spectacles", "specs", "show", "find"}
 
 
+# ----------------------------------------------------------------------
+# Step 2. What a parsed query holds
+# ----------------------------------------------------------------------
 @dataclass
 class ParsedQuery:
+    """The filters found in a query, plus the words left over (``text``)."""
+
     raw: str
     text: str = ""
     brand: list[str] = field(default_factory=list)
@@ -120,24 +133,33 @@ class ParsedQuery:
         return out
 
 
+# ----------------------------------------------------------------------
+# Step 3. Parse a query
+# ----------------------------------------------------------------------
 def normalise_model(value: str) -> str:
+    """'OX-8156' -> 'ox8156': model numbers compared without spaces, dashes or case."""
     return re.sub(r"[^a-z0-9]", "", value.lower())
 
 
 def _found(patterns: dict[str, str | list[str]], text: str) -> list[str]:
-    hits = []
-    for name, pats in patterns.items():
-        pats = [pats] if isinstance(pats, str) else pats
-        if any(re.search(p, text) for p in pats):
-            hits.append(name)
-    return hits
+    """The names whose pattern (or any of whose patterns) appears in ``text``."""
+    found = []
+    for name, name_patterns in patterns.items():
+        if isinstance(name_patterns, str):
+            name_patterns = [name_patterns]
+        if any(re.search(pattern, text) for pattern in name_patterns):
+            found.append(name)
+    return found
 
 
 def parse_query(query: str) -> ParsedQuery:
+    """Find the filters in a query; the words that are left become the free text."""
     q = (query or "").strip()
     low = q.lower()
     p = ParsedQuery(raw=q)
 
+    # 1. Prices. Each price phrase is removed once read, so "under 4000" is not
+    #    also read as a model number.
     m = re.search(PRICE_RANGE, low)
     if m:
         a, b = [float(x) for x in m.groups() if x]
@@ -153,6 +175,7 @@ def parse_query(query: str) -> ParsedQuery:
         low = low.replace(m.group(0), " ")
     low = re.sub(r"\$\s*\d+|\b(dollars?|usd)\b", " ", low)
 
+    # 2. Brand, shape, material, face fit and gender.
     p.brand = _found(BRANDS, low)
     p.shape = _found(SHAPES, low)
     p.material_family = _found(MATERIALS, low)
@@ -161,15 +184,19 @@ def parse_query(query: str) -> ParsedQuery:
     if re.search(r"\bround\s+(face|head)\b", low) and not re.search(r"\bround\s+(frames?|glasses|lens)", low):
         p.shape = [s for s in p.shape if s != "Round"]
     p.gender = _found(GENDERS, low)
+
+    # 3. Weight, colour (a preference, not a filter), smart glasses, blue-light lenses.
     if re.search(r"\b(light\s*weight|lightweight|featherweight|ultra[\s-]?light|weightless)\b", low):
         p.weight_class = ["Light"]
     p.colour = _found(COLOURS, low)
     p.smart = bool(re.search(r"\bsmart\b|\bai glasses\b|\bmeta\b|\bcamera\b", low))
     p.blue_block = bool(re.search(r"\bblue[\s-]?(light|block\w*)\b", low))
 
+    # 4. Model numbers such as OX8156.
     for m in re.finditer(MODEL, low):
         p.models.append(normalise_model(m.group(1) or m.group(2)))
 
+    # 5. The free text for the meaning and keyword search: every word but the stop words.
     words = [w for w in re.findall(r"[a-z0-9][a-z0-9'-]*", low) if w not in STOP]
     p.text = " ".join(words)
     return p
