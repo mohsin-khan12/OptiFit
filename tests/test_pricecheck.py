@@ -150,3 +150,14 @@ def test_price_check_endpoint(db, images, tmp_path):
         assert len(fake.calls) == 2  # one request per saved frame
         cached = c.post("/api/favorites/price-check").json()
         assert all(i["cached"] for i in cached["items"]) and len(fake.calls) == 2
+
+
+def test_error_message_shows_the_api_reason():
+    from optifit.pricecheck import error_message
+
+    class BadRequestError(Exception):
+        body = {"type": "error", "error": {"type": "invalid_request_error",
+                                           "message": "Your credit balance is too low."}}
+
+    assert error_message(BadRequestError()) == "Your credit balance is too low. (BadRequestError)"
+    assert error_message(TimeoutError()) == "TimeoutError"

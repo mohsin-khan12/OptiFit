@@ -205,6 +205,17 @@ def clean_results(frame: dict, raw: list[dict] | None, seen_urls: set[str]) -> l
     return out
 
 
+def error_message(e: Exception) -> str:
+    """The API's own words for a failed request (e.g. "credit balance is too low"), never a key."""
+    body = getattr(e, "body", None)
+    if isinstance(body, dict):
+        err = body.get("error")
+        msg = err.get("message") if isinstance(err, dict) else None
+        if msg:
+            return f"{msg} ({type(e).__name__})"
+    return type(e).__name__
+
+
 class PriceChecker:
     def __init__(self, db_path: Path, client=None, model: str = MODEL,
                  cache_hours: float = CACHE_HOURS):
@@ -257,10 +268,10 @@ class PriceChecker:
                 output_config={"effort": "medium"},
                 system=SYSTEM,
                 tools=[
+                    # no user_location: web search rejects the country code AE, and the
+                    # allowed domains already keep the search on the UAE retailers
                     {"type": "web_search_20260209", "name": "web_search", "max_uses": MAX_SEARCHES,
-                     "allowed_domains": list(RETAILERS.values()),
-                     "user_location": {"type": "approximate", "country": "AE", "city": "Dubai",
-                                       "timezone": "Asia/Dubai"}},
+                     "allowed_domains": list(RETAILERS.values())},
                     REPORT_TOOL,
                 ],
                 messages=messages,
@@ -287,7 +298,7 @@ class PriceChecker:
             stop, content = self._ask(frame)
         except Exception as e:  # network, rate limit, auth: show "couldn't check" for this frame
             log.warning("Price check failed for %s: %s", frame["id"], e)
-            return {**base, "error": f"Couldn't check: {type(e).__name__}",
+            return {**base, "error": f"Couldn't check: {error_message(e)}",
                     "results": [{**r, "status": "error"} for r in clean_results(frame, None, set())]}
         raw = _report(content)
         if raw is None:
