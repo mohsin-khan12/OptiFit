@@ -68,7 +68,7 @@ OptiFit clearly beats keyword search (p < 0.001; brackets are 95% confidence int
 
 ### 3.4 Manual check of the labels
 
-The test questions and their labels were generated automatically, so I checked them by hand. For 16 questions (4 of each type), the top five results of OptiFit and of keyword search were shuffled together, and I marked each of the 154 results correct or not without knowing which system found it. 146 could be judged (8 were sold out or had dead links). My labels agreed with the automatic ones **76.7% of the time (Cohen's kappa 0.49, moderate)**, and **80.8% (kappa 0.58)** after fixing three rule mistakes, such as judging sale prices. With my own labels, OptiFit's P@5 on these 16 questions was **0.36 against 0.31** for keyword search: still ahead, but by less, mainly on questions about looks.
+The test questions and their labels were generated automatically, so I checked them by hand. For 16 questions (4 of each type), the top five results of OptiFit and of keyword search were shuffled together, and I marked each of the 154 results correct or not without knowing which system found it. 146 could be judged (8 were sold out or had dead links). My labels agreed with the automatic ones **76.7% of the time (Cohen's kappa 0.49, moderate)**, and **80.8% (kappa 0.58)** after fixing three rule mistakes, such as judging sale prices. With my own labels, OptiFit's P@5 on these 16 questions was **0.36 against 0.31** for keyword search: still ahead, but by less, mainly on questions about looks. Appendix B lists all 16 questions with both systems' scores, plus examples from each type of the 170.
 
 ### 3.5 Fit evaluation
 
@@ -84,7 +84,7 @@ Catalogue: met and exceeded. Search beats keyword search: met. A correct frame i
 
 ### 4.1 Repository
 
-https://github.com/mohsin-khan12/OptiFit, submitted commit `c718bcec073`. It holds the code (`src/optifit`, `frontend`), tests, evaluation data and results (`data/eval`), Docker and CI files. The README lists every command, the tested setup (Windows and Linux in Docker, Python 3.12, an ordinary laptop CPU, no GPU needed) and how to get the data and models from Hugging Face. The only paid service is an optional Claude API key (price check, review summaries).
+https://github.com/mohsin-khan12/OptiFit, submitted commit `c718bcec073`. Live site: https://optifit-13ho.onrender.com (log in as `demo` / `demo`; the free server sleeps when unused and takes about 3 minutes to wake up). It holds the code (`src/optifit`, `frontend`), tests, evaluation data and results (`data/eval`), Docker and CI files. The README lists every command, the tested setup (Windows and Linux in Docker, Python 3.12, an ordinary laptop CPU, no GPU needed) and how to get the data and models from Hugging Face. The only paid service is an optional Claude API key (price check, review summaries).
 
 ### 4.2 Setup
 
@@ -100,6 +100,66 @@ OptiFit delivers the proposal and most optional extras: a 1,233-frame cross-bran
 
 Weak spots: unfamiliar wording, requests about looks and mixed fit labels. Next: read filters with a language model and match frame width to a measured face width.
 
+### Proposed vs delivered
+
+| Proposed | Delivered | Status |
+|----------------------------------------|----------------------------------------------|------------|
+| 100 frames from 4 brands, with fit details | 1,233 frames (707 models) from 5 brands, with fit details | Exceeded |
+| Natural-language search with embeddings, plus filters | Filters read from the question, meaning and keyword search, % match | Done |
+| Search test: 15-20 questions, P@5 vs keyword search | 170 questions, P@5 0.56 vs 0.30, 16 checked by hand | Exceeded |
+| A correct frame in the top five for 80% of questions | 75%, on a much harder test | Not met |
+| Filter by fit; compare frame details | Fit, weight, nose pad and size filters; compare up to five | Done |
+| Save up to five; structured feedback | Up to five saved; stars, comfort, sports use, age effect | Done |
+| Data, API and end-to-end tests | 148 tests incl. 10 browser tests, run by CI | Done |
+| Runs locally from the instructions | Runs locally, in Docker and live on Render | Exceeded |
+| Optional: review analysis, logins, prices, shape comparison, photo voting | All but photo voting | 4 of 5 |
+
 ## Appendix A. Architecture
 
 ![Figure 1. Architecture: features and technology (top), GitHub and CI/CD (middle), hosting and outside services (bottom).](architecture.png)
+
+## Appendix B. Test questions and results
+
+Types: Plain words, New words (words the parser does not know), Fit, Sentence (long sentences) and Model no. (model-number look-ups).
+
+**B.1 The 16 hand-checked questions.** P@5 of each system, using my hand labels and the automatic labels. A dash means no frame in the catalogue fully matches, so the question is left out of the main results (it counts as 0 in the averages).
+
+| Question | Type | OptiFit (hand) | Keyword (hand) | OptiFit (auto) | Keyword (auto) |
+|--------------------------------------------------|------------|-----------|-----------|-----------|-----------|
+| looking for geometric specs below $150 | Plain | 0.2 | 0.0 | - | - |
+| Ray-Ban square eyeglasses under $200 | Plain | 0.2 | 0.0 | 0.4 | 0.0 |
+| I want Ray-Ban optical frames under $250 | Plain | 0.6 | 0.0 | 0.8 | 0.0 |
+| I want Tom Ford acetate specs under $500 | Plain | 1.0 | 0.4 | 1.0 | 0.4 |
+| looking for injection-moulded specs, so light I forget I'm wearing them | New words | 0.0 | 0.6 | 0.0 | 0.0 |
+| show me masculine polymer glasses | New words | 0.6 | 0.8 | 0.8 | 1.0 |
+| I want brass-toned metallic specs | New words | 0.2 | 0.6 | 0.2 | 0.4 |
+| masculine injection-moulded specs | New words | 0.8 | 0.2 | 0.8 | 0.4 |
+| need men's frames, adjustable nose pads | Fit | 1.0 | 1.0 | 1.0 | 1.0 |
+| I want slim horizontal specs, medium fit | Fit | 0.2 | 0.0 | 0.2 | 0.0 |
+| looking for specs for a narrow face | Fit | 0.6 | 0.6 | 1.0 | 1.0 |
+| I want angular chunky frames for an average face | Fit | 0.0 | 0.2 | 0.0 | 0.0 |
+| Can you find me lightweight ebony polymer eyeglasses | Sentence | 0.4 | 0.0 | 0.4 | 0.0 |
+| My optician said I should get lightweight frames for men for running | Sentence | 0.0 | 0.6 | 0.6 | 0.0 |
+| Looking for high-end eyeglasses for women for an average face | Sentence | 0.0 | 0.0 | 0.0 | 0.0 |
+| Can you find me lightweight khaki specs below $200 | Sentence | 0.0 | 0.0 | 0.2 | 0.0 |
+| **Average** | | **0.36** | **0.31** | **0.46** | **0.26** |
+
+**B.2 Examples from the 170 questions** (automatic labels). For model-number look-ups the table shows the rank of the asked-for frame.
+
+| Question | Type | OptiFit | Keyword |
+|----------------------------------------------------------------------|------------|-----------|-----------|
+| black acetate glasses under $500 | Plain | 1.0 | 0.0 |
+| need blue glasses below $200 | Plain | 0.4 | 0.4 |
+| metal aviator glasses | Plain | 0.8 | 1.0 |
+| need hand-polished glasses for office screen time | New words | 0.8 | 0.0 |
+| looking for jet boxy glasses | New words | 0.0 | 0.4 |
+| luxury Top Gun style glasses | New words | 0.0 | 0.0 |
+| optical frames for a broad face | Fit | 1.0 | 0.0 |
+| rectangular optical frames, my temples are close together | Fit | 0.4 | 0.2 |
+| boxy optical frames for a wide face | Fit | 0.6 | 1.0 |
+| Can you find me plastic oval glasses less than $250 | Sentence | 1.0 | 0.2 |
+| My optician said I should get boxy eyeglasses less than $600 for my dad for an average face | Sentence | 0.2 | 0.4 |
+| I'm after some luxury black Lennon-style eyeglasses | Sentence | 0.0 | 0.0 |
+| rx6414 | Model no. | rank 1 | rank 1 |
+| Oakley Pitchman R | Model no. | rank 1 | rank 2 |
+| Ray-Ban Ray-ban Meta (gen 3) Wayfarer Optics | Model no. | rank 1 | rank 4 |
