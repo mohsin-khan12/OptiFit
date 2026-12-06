@@ -231,7 +231,9 @@ class PriceChecker:
     def configured(self) -> bool:
         return self.client is not None
 
-    # ---------------------------------------------------------------- cache
+    # ------------------------------------------------------------------
+    # Step 1. The cache (one row per frame)
+    # ------------------------------------------------------------------
     def _cached(self, product_id: int) -> dict | None:
         conn = sqlite3.connect(self.db_path)
         try:
@@ -254,7 +256,9 @@ class PriceChecker:
         finally:
             conn.close()
 
-    # ---------------------------------------------------------------- lookup
+    # ------------------------------------------------------------------
+    # Step 2. Ask Claude, then check its answer
+    # ------------------------------------------------------------------
     def _ask(self, frame: dict):
         """Run the web-search request, resuming if the server pauses the turn."""
         messages = [{"role": "user", "content": frame_query(frame)}]

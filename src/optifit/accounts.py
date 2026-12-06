@@ -149,7 +149,9 @@ class Accounts:
             conn.close()
         return dict(row) if row else None
 
-    # ----------------------------------------------------------- add users
+    # ------------------------------------------------------------------
+    # Step 1. Add users
+    # ------------------------------------------------------------------
     def add_user(self, username: str, password: str, strict: bool = True) -> dict:
         """Create a user; returns the full row (with the hash, for the backup).
 
@@ -191,7 +193,9 @@ class Accounts:
             log.info("Made the demo account %r.", username)
         return user
 
-    # -------------------------------------------------------------- login
+    # ------------------------------------------------------------------
+    # Step 2. Log in (with a lock-out after wrong passwords)
+    # ------------------------------------------------------------------
     def _recent_failures(self, key: str, now: float) -> list[float]:
         recent = [t for t in self._failures.get(key, []) if now - t < FAILURE_WINDOW]
         if recent:
@@ -201,22 +205,31 @@ class Accounts:
         return recent
 
     def log_in(self, username: str, password: str) -> dict:
+        """The user, if the password is right; otherwise AccountError (401, or 429 when locked)."""
         key, now = (username or "").strip().lower(), self._clock()
+        # One login is checked at a time. Otherwise many guesses sent at the same
+        # moment would all pass the "too many wrong passwords" check before any of
+        # them was counted as a failure.
         with self._lock:
             if len(self._recent_failures(key, now)) >= MAX_FAILURES:
                 raise AccountError(429, "Too many wrong passwords. Please wait 15 minutes "
                                         "and try again.")
-        user = self._by_name(key) if key else None
-        ok = verify_password(password or "", user["password_hash"] if user else _DUMMY_HASH)
-        if not (user and ok):
-            with self._lock:
+            user = self._by_name(key) if key else None
+            # An unknown username is checked against a dummy hash, so it takes as long.
+            if user is not None:
+                stored_hash = user["password_hash"]
+            else:
+                stored_hash = _DUMMY_HASH
+            password_ok = verify_password(password or "", stored_hash)
+            if user is None or not password_ok:
                 self._failures.setdefault(key, []).append(now)
-            raise AccountError(401, "That username and password do not match.")
-        with self._lock:
-            self._failures.pop(key, None)
+                raise AccountError(401, "That username and password do not match.")
+            self._failures.pop(key, None)  # a good login clears the wrong guesses
         return user
 
-    # ------------------------------------------------------------- cookie
+    # ------------------------------------------------------------------
+    # Step 3. The signed login cookie
+    # ------------------------------------------------------------------
     def _sign(self, user_id: str, expires: int, password_hash: str) -> str:
         msg = f"{user_id}.{expires}.{password_hash[-16:]}".encode("utf-8")
         return _b64(hmac.new(self._key, msg, hashlib.sha256).digest())

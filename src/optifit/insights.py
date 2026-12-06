@@ -92,7 +92,9 @@ THEME_MARGIN = 0.06  # also keep themes this close to the best one
 THEMES_VERSION = 2  # bump when THEMES or KEYWORDS change: every review is re-analysed
 
 
-# ---------------------------------------------------------------- sentiment
+# ----------------------------------------------------------------------
+# Step 1. Sentiment models
+# ----------------------------------------------------------------------
 class RobertaSentiment:
     """The local 3-class RoBERTa sentiment model, loaded on first use."""
 
@@ -164,7 +166,9 @@ def label(probs: dict[str, float]) -> str:
     return max(LABELS, key=lambda k: probs.get(k, 0.0))
 
 
-# ------------------------------------------------------------------- themes
+# ----------------------------------------------------------------------
+# Step 2. Themes
+# ----------------------------------------------------------------------
 def split_sentences(text: str | None) -> list[str]:
     if not text:
         return []
@@ -200,7 +204,9 @@ class ThemeTagger:
         return out
 
 
-# ----------------------------------------------------------------- analysis
+# ----------------------------------------------------------------------
+# Step 3. Analyse reviews and sum them up per frame
+# ----------------------------------------------------------------------
 RATING_PROBS = {
     5: {"negative": 0.0, "neutral": 0.1, "positive": 0.9}, 4: {"negative": 0.05, "neutral": 0.25, "positive": 0.7},
     3: {"negative": 0.2, "neutral": 0.6, "positive": 0.2}, 2: {"negative": 0.7, "neutral": 0.25, "positive": 0.05},
@@ -210,30 +216,36 @@ RATING_PROBS = {
 
 def analyse(reviews: list[dict], sentiment, tagger: ThemeTagger) -> list[dict]:
     """Rows for ``review_insights`` from review dicts (id, title, body, rating)."""
-    whole = [". ".join(x for x in (r.get("title"), r.get("body")) if x) or "" for r in reviews]
-    sents = [split_sentences(r.get("body")) for r in reviews]
-    flat = [s for ss in sents for s in ss]
-    # many reviews share sentences: run the models once per distinct text
-    uniq = [t for t in dict.fromkeys(whole + flat) if t]
-    probs = dict(zip(uniq, sentiment.predict(uniq)))
-    uniq_s = list(dict.fromkeys(flat))
-    tags = dict(zip(uniq_s, tagger.tag(uniq_s)))
-    # a review with no words at all (title and text are optional) falls back to its stars
-    whole_p = [probs[t] if t else RATING_PROBS.get(r.get("rating"), RATING_PROBS[3])
-               for t, r in zip(whole, reviews)]
-    flat_p = [probs[t] for t in flat]
-    flat_t = [tags[t] for t in flat]
-    rows, k = [], 0
-    for r, wp, ss in zip(reviews, whole_p, sents):
-        items = []
-        for s in ss:
-            items.append({"text": s, "sentiment": label(flat_p[k]), "themes": flat_t[k]})
-            k += 1
-        themes = sorted({t for it in items for t in it["themes"]}, key=list(THEMES).index)
+    # 1. The texts: each whole review (title and body) and each sentence of its body.
+    whole_texts = [". ".join(x for x in (r.get("title"), r.get("body")) if x) or ""
+                   for r in reviews]
+    sentences_per_review = [split_sentences(r.get("body")) for r in reviews]
+    all_sentences = [s for sentences in sentences_per_review for s in sentences]
+
+    # 2. Run the models. Many sample reviews share sentences, so each distinct
+    #    text is sent to the model only once (dict.fromkeys drops repeats, keeps order).
+    distinct_texts = [t for t in dict.fromkeys(whole_texts + all_sentences) if t]
+    probabilities = dict(zip(distinct_texts, sentiment.predict(distinct_texts)))
+    distinct_sentences = list(dict.fromkeys(all_sentences))
+    themes_of = dict(zip(distinct_sentences, tagger.tag(distinct_sentences)))
+
+    # 3. One row per review.
+    rows = []
+    for review, whole_text, sentences in zip(reviews, whole_texts, sentences_per_review):
+        if whole_text:
+            review_probs = probabilities[whole_text]
+        else:
+            # No words at all (title and text are optional): use the stars instead.
+            review_probs = RATING_PROBS.get(review.get("rating"), RATING_PROBS[3])
+        items = [{"text": s, "sentiment": label(probabilities[s]), "themes": themes_of[s]}
+                 for s in sentences]
+        # Every theme the review mentions, in the order of THEMES.
+        themes = sorted({t for item in items for t in item["themes"]}, key=list(THEMES).index)
         rows.append({
-            "review_id": r["id"], "sentiment": label(wp),
-            "positive": round(wp.get("positive", 0.0), 4), "neutral": round(wp.get("neutral", 0.0), 4),
-            "negative": round(wp.get("negative", 0.0), 4),
+            "review_id": review["id"], "sentiment": label(review_probs),
+            "positive": round(review_probs.get("positive", 0.0), 4),
+            "neutral": round(review_probs.get("neutral", 0.0), 4),
+            "negative": round(review_probs.get("negative", 0.0), 4),
             "themes": json.dumps(themes), "sentences": json.dumps(items),
             "model": model_tag(sentiment, tagger.encoder),
         })
@@ -307,21 +319,6 @@ def product_insights(conn: sqlite3.Connection, product_id: int) -> dict | None:
             themes.append({"theme": t, "mentions": total, "positive": c["positive"],
                            "neutral": c["neutral"], "negative": c["negative"]})
     themes.sort(key=lambda x: -x["mentions"])
-
-    def top(kind: str) -> list[dict]:
-        ranked = sorted(((t, len(q)) for (t, k), q in quotes.items() if k == kind),
-                        key=lambda x: -x[1])
-        out, used = [], set()
-        for t, cnt in ranked:
-            q = _quote(quotes[(t, kind)])
-            if q in used:
-                continue
-            used.add(q)
-            out.append({"theme": t, "count": cnt, "quote": q})
-            if len(out) == 2:
-                break
-        return out
-
     return {
         "by_age": by_age(rows),
         "count": n,
@@ -329,9 +326,29 @@ def product_insights(conn: sqlite3.Connection, product_id: int) -> dict | None:
         "neutral_pct": round(100 * mix["neutral"] / n),
         "negative_pct": round(100 * mix["negative"] / n),
         "themes": themes,
-        "praise": top("positive"),
-        "complaints": top("negative"),
+        "praise": top_quotes(quotes, "positive"),
+        "complaints": top_quotes(quotes, "negative"),
     }
+
+
+def top_quotes(quotes: dict, kind: str, how_many: int = 2) -> list[dict]:
+    """The most mentioned themes of one kind (positive or negative), each with a quote.
+
+    ``quotes`` maps (theme, sentiment) to the sentences that said it. The
+    same quote is never shown twice.
+    """
+    ranked = sorted(((theme, len(sentences)) for (theme, k), sentences in quotes.items()
+                     if k == kind), key=lambda x: -x[1])
+    out, used = [], set()
+    for theme, count in ranked:
+        quote = _quote(quotes[(theme, kind)])
+        if quote in used:
+            continue
+        used.add(quote)
+        out.append({"theme": theme, "count": count, "quote": quote})
+        if len(out) == how_many:
+            break
+    return out
 
 
 def by_age(rows) -> list[dict]:
@@ -381,7 +398,9 @@ def overall_by_age(conn: sqlite3.Connection) -> list[dict]:
     return by_age(rows)
 
 
-# ------------------------------------------------------------------ summary
+# ----------------------------------------------------------------------
+# Step 4. One-line Claude summary per frame
+# ----------------------------------------------------------------------
 SUMMARY_TABLE = "review_summaries"
 SUMMARY_SCHEMA = f"""
 CREATE TABLE IF NOT EXISTS {SUMMARY_TABLE} (

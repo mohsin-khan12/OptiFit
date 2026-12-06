@@ -51,7 +51,9 @@ REVIEW_COLUMNS = ("product_id", "author", "rating", "title", "body", "comfort", 
 PRIVATE_TABLES = ("favorites", "price_checks", USERS_TABLE)
 
 
-# ------------------------------------------------------------------ export
+# ----------------------------------------------------------------------
+# Step 1. Export the database and photos for the Hub
+# ----------------------------------------------------------------------
 def webp_name(path: str) -> str:
     """'Images/Oakley/OX8156-01-1.png' -> 'Images/Oakley/OX8156-01-1.png.webp' (never collides)."""
     return path + ".webp"
@@ -129,11 +131,10 @@ def upload(out_dir: Path, repo_id: str) -> str:
 
     api = HfApi()
     api.create_repo(repo_id, repo_type="dataset", private=True, exist_ok=True)
-    info = api.upload_large_folder(repo_id=repo_id, repo_type="dataset", folder_path=out_dir) \
-        if hasattr(api, "upload_large_folder") else None
-    if info is None:
-        api.upload_folder(repo_id=repo_id, repo_type="dataset", folder_path=out_dir,
-                          commit_message="Publish OptiFit data")
+    # One upload. (The old version also tried upload_large_folder first; that method
+    # returns None, so the folder was then uploaded a second time.)
+    api.upload_folder(repo_id=repo_id, repo_type="dataset", folder_path=out_dir,
+                      commit_message="Publish OptiFit data")
     return f"https://huggingface.co/datasets/{repo_id}"
 
 
@@ -174,7 +175,9 @@ def export_main() -> None:
         print(f"Uploaded: {upload(args.out, args.upload)}")
 
 
-# ------------------------------------------------------------------- fetch
+# ----------------------------------------------------------------------
+# Step 2. Download them at start-up
+# ----------------------------------------------------------------------
 def fetch(repo_id: str | None = None, root: Path = PROJECT_ROOT, force: bool = False) -> bool:
     """Download the dataset into root (data/optifit.db and Images/) if the database is missing."""
     repo_id = repo_id or os.environ.get(DATASET_ENV)
@@ -189,7 +192,9 @@ def fetch(repo_id: str | None = None, root: Path = PROJECT_ROOT, force: bool = F
     return True
 
 
-# ---------------------------------------------------------- review backup
+# ----------------------------------------------------------------------
+# Step 3. Back up posted reviews and accounts
+# ----------------------------------------------------------------------
 class ReviewBackup:
     """Keeps posted reviews and user accounts in the dataset repo, so they survive a wiped disk.
 
